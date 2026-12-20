@@ -17,7 +17,6 @@ import {
 import { CategoryFilter } from "./CategoryFilter";
 import { RecipeImageField, RecipeImageValue } from "./RecipeImageField";
 import {
-  deleteRecipeImage,
   mirrorRemoteImage,
   uploadRecipeImage,
 } from "@/lib/recipeImages";
@@ -276,7 +275,6 @@ export function RecipeForm({
         imageUrl = await mirrorRemoteImage(imageUrl);
       }
 
-      const previousUrl = initialRecipe?.imageUrl;
       await onSubmit({
         title: title.trim(),
         description: description.trim() || undefined,
@@ -290,9 +288,6 @@ export function RecipeForm({
         isFavorite,
         imageUrl,
       });
-      if (previousUrl && previousUrl !== imageUrl) {
-        void deleteRecipeImage(previousUrl);
-      }
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "Erro ao salvar receita. Tente novamente.");
     } finally {

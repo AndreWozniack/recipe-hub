@@ -1,5 +1,5 @@
 import { Link, useLocation } from "react-router-dom";
-import { ChefHat, Plus, ShoppingCart, LogOut, User, Home } from "lucide-react";
+import { ChefHat, Plus, ShoppingCart, LogOut, User, Home, BookOpen } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useRecipes } from "@/contexts/RecipeContext";
 import { useAuth } from "@/auth/AuthContext";
@@ -69,6 +69,17 @@ export function Header() {
             >
               <Plus className="h-4 w-4" />
               <span className="hidden sm:inline">Nova Receita</span>
+            </Button>
+          </Link>
+
+          <Link to="/livros">
+            <Button
+              variant={location.pathname.startsWith("/livros") ? "default" : "ghost"}
+              size="sm"
+              className="gap-2"
+            >
+              <BookOpen className="h-4 w-4" />
+              <span className="hidden sm:inline">Livros</span>
             </Button>
           </Link>
 

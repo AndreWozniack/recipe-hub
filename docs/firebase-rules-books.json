@@ -1,0 +1,36 @@
+{
+  "_comment": "Blocos a MESCLAR nas regras atuais do Realtime Database (dentro de \"rules\"). Não substitua as regras existentes (users, sharedRecipes...).",
+  "rules": {
+    "books": {
+      "$bookId": {
+        ".read": "auth != null && root.child('books/' + $bookId + '/members/' + auth.uid).exists()",
+        "info": {
+          ".write": "auth != null && ((!data.exists() && newData.child('ownerId').val() === auth.uid) || root.child('books/' + $bookId + '/members/' + auth.uid + '/role').val() === 'owner')",
+          ".validate": "newData.hasChildren(['name', 'ownerId'])"
+        },
+        "members": {
+          "$uid": {
+            ".write": "auth != null && (root.child('books/' + $bookId + '/members/' + auth.uid + '/role').val() === 'owner' || (auth.uid === $uid && !newData.exists() && data.child('role').val() !== 'owner') || (auth.uid === $uid && !data.exists() && newData.child('role').val() === 'owner' && root.child('books/' + $bookId + '/info/ownerId').val() === auth.uid) || (auth.uid === $uid && !data.exists() && root.child('books/' + $bookId + '/info').exists() && root.child('invites/' + newData.child('inviteCode').val() + '/bookId').val() === $bookId && root.child('invites/' + newData.child('inviteCode').val() + '/expiresAt').val() > now && newData.child('role').val() === root.child('invites/' + newData.child('inviteCode').val() + '/role').val()))",
+            ".validate": "newData.child('role').val() === 'owner' || newData.child('role').val() === 'editor' || newData.child('role').val() === 'viewer'"
+          }
+        },
+        "recipes": {
+          ".write": "auth != null && (root.child('books/' + $bookId + '/members/' + auth.uid + '/role').val() === 'owner' || root.child('books/' + $bookId + '/members/' + auth.uid + '/role').val() === 'editor')"
+        }
+      }
+    },
+    "userBooks": {
+      "$uid": {
+        ".read": "auth != null && auth.uid === $uid",
+        ".write": "auth != null && auth.uid === $uid"
+      }
+    },
+    "invites": {
+      "$code": {
+        ".read": "auth != null",
+        ".write": "auth != null && ((newData.exists() && root.child('books/' + newData.child('bookId').val() + '/members/' + auth.uid + '/role').val() === 'owner') || (!newData.exists() && root.child('books/' + data.child('bookId').val() + '/members/' + auth.uid + '/role').val() === 'owner'))",
+        ".validate": "newData.hasChildren(['bookId', 'bookName', 'role', 'expiresAt', 'createdBy']) && (newData.child('role').val() === 'editor' || newData.child('role').val() === 'viewer')"
+      }
+    }
+  }
+}

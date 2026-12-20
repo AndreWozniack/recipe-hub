@@ -15,6 +15,7 @@ import {
   PlayCircle,
   MoreVertical,
   Share2,
+  BookOpen,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
@@ -25,6 +26,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { ShareRecipeDialog } from "@/components/recipes/ShareRecipeDialog";
+import { AddToBookDialog } from "@/components/books/AddToBookDialog";
 import { useRecipes } from "@/contexts/RecipeContext";
 import { CATEGORIES, DIFFICULTY_LABELS } from "@/types/recipe";
 import { toast } from "sonner";
@@ -145,6 +147,7 @@ export default function RecipeDetail() {
                   PDF
                 </Button>
                 <ShareRecipeDialog recipe={recipe} />
+                <AddToBookDialog recipe={recipe} />
                 <Button
                   variant="outline"
                   size="sm"
@@ -170,6 +173,10 @@ export default function RecipeDetail() {
                   <DropdownMenuItem onClick={() => navigate(`/receita/${recipe.id}/editar`)}>
                     <Pencil className="mr-2 h-4 w-4" />
                     Editar
+                  </DropdownMenuItem>
+                  <DropdownMenuItem onSelect={() => navigate("/livros")}>
+                    <BookOpen className="mr-2 h-4 w-4" />
+                    Livros compartilhados
                   </DropdownMenuItem>
                   <DropdownMenuItem onClick={handleExportPDF}>
                     <Download className="mr-2 h-4 w-4" />
