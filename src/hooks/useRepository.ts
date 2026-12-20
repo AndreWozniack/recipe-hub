@@ -1,6 +1,6 @@
 import { useState, useEffect, useCallback } from "react";
 import { Recipe, Ingredient, RecipeFolder } from "@/types/recipe";
-import { getRepository, ShoppingListItem } from "@/data/repositories";
+import { ExtraShoppingItem, getRepository, ShoppingListItem } from "@/data/repositories";
 import {
   buildShoppingListIngredients,
   normalizeRecipe,
@@ -37,6 +37,7 @@ export function useRepository({ enabled = true }: UseRepositoryOptions = {}) {
   const [recipes, setRecipes] = useState<Recipe[]>([]);
   const [folders, setFolders] = useState<RecipeFolder[]>([]);
   const [shoppingList, setShoppingList] = useState<ShoppingListItem[]>([]);
+  const [extraItems, setExtraItems] = useState<ExtraShoppingItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<Error | null>(null);
 
@@ -48,6 +49,7 @@ export function useRepository({ enabled = true }: UseRepositoryOptions = {}) {
       setRecipes([]);
       setFolders([]);
       setShoppingList([]);
+      setExtraItems([]);
       setError(null);
       setLoading(false);
       return;
@@ -56,14 +58,16 @@ export function useRepository({ enabled = true }: UseRepositoryOptions = {}) {
     try {
       setLoading(true);
       setError(null);
-      const [recipesData, foldersData, shoppingListData] = await Promise.all([
+      const [recipesData, foldersData, shoppingListData, extraItemsData] = await Promise.all([
         repository.getAll(),
         repository.getFolders(),
         repository.getShoppingList(),
+        repository.getExtraItems(),
       ]);
       setRecipes(recipesData.map(normalizeRecipe));
       setFolders(foldersData);
       setShoppingList(shoppingListData);
+      setExtraItems(extraItemsData);
     } catch (err) {
       setError(err instanceof Error ? err : new Error("Failed to load data"));
     } finally {
@@ -334,6 +338,7 @@ export function useRepository({ enabled = true }: UseRepositoryOptions = {}) {
     try {
       await repository.clearShoppingList();
       setShoppingList([]);
+      setExtraItems([]);
       setError(null);
     } catch (err) {
       const message =
@@ -344,6 +349,25 @@ export function useRepository({ enabled = true }: UseRepositoryOptions = {}) {
     }
   }, [enabled, repository]);
 
+  const addExtraItem = useCallback(
+    async (text: string) => {
+      const trimmed = text.trim();
+      if (!enabled || !trimmed) return;
+      const item = await repository.addExtraItem(trimmed);
+      setExtraItems((prev) => [...prev, item]);
+    },
+    [enabled, repository],
+  );
+
+  const removeExtraItem = useCallback(
+    async (id: string) => {
+      if (!enabled) return;
+      await repository.removeExtraItem(id);
+      setExtraItems((prev) => prev.filter((item) => item.id !== id));
+    },
+    [enabled, repository],
+  );
+
   const getShoppingListIngredients = useCallback((): Ingredient[] => {
     return buildShoppingListIngredients(recipes, shoppingList);
   }, [recipes, shoppingList]);
@@ -353,6 +377,7 @@ export function useRepository({ enabled = true }: UseRepositoryOptions = {}) {
     recipes,
     folders,
     shoppingList,
+    extraItems,
     loading,
     error,
 
@@ -369,6 +394,8 @@ export function useRepository({ enabled = true }: UseRepositoryOptions = {}) {
     addToShoppingList,
     removeFromShoppingList,
     clearShoppingList,
+    addExtraItem,
+    removeExtraItem,
     getShoppingListIngredients,
 
     // Utility

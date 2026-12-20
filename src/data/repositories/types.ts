@@ -20,6 +20,16 @@ export interface IRecipeRepository {
   addToShoppingList(recipeId: string, recipeName: string): Promise<void>;
   removeFromShoppingList(recipeId: string): Promise<void>;
   clearShoppingList(): Promise<void>;
+
+  // Itens avulsos da lista de compras (não vinculados a receitas)
+  getExtraItems(): Promise<ExtraShoppingItem[]>;
+  addExtraItem(text: string): Promise<ExtraShoppingItem>;
+  removeExtraItem(id: string): Promise<void>;
+}
+
+export interface ExtraShoppingItem {
+  id: string;
+  text: string;
 }
 
 export interface ShoppingListItem {

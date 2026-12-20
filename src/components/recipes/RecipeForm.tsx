@@ -15,6 +15,12 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { CategoryFilter } from "./CategoryFilter";
+import { RecipeImageField, RecipeImageValue } from "./RecipeImageField";
+import {
+  deleteRecipeImage,
+  mirrorRemoteImage,
+  uploadRecipeImage,
+} from "@/lib/recipeImages";
 import { ImportRecipeDialog } from "./ImportRecipeDialog";
 import {
   Category,
@@ -38,6 +44,7 @@ interface ImportedRecipe {
   prepTime?: number | string;
   servings?: number | string;
   difficulty?: Difficulty;
+  imageUrl?: string;
 }
 
 interface RecipeFormProps {
@@ -88,6 +95,7 @@ export function RecipeForm({
   const [difficulty, setDifficulty] = useState<Difficulty | "">("");
   const [isFavorite, setIsFavorite] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [image, setImage] = useState<RecipeImageValue>({});
 
   useEffect(() => {
     setTitle(initialRecipe?.title || "");
@@ -97,6 +105,7 @@ export function RecipeForm({
     setServings(initialRecipe?.servings?.toString() || "");
     setDifficulty(initialRecipe?.difficulty || "");
     setIsFavorite(initialRecipe?.isFavorite || false);
+    setImage({ url: initialRecipe?.imageUrl });
     setIngredients(
       initialRecipe?.ingredients?.length
         ? initialRecipe.ingredients.map((ingredient) => ({
@@ -130,6 +139,7 @@ export function RecipeForm({
     setPrepTime(importedRecipe.prepTime?.toString() || "");
     setServings(importedRecipe.servings?.toString() || "");
     setDifficulty(importedRecipe.difficulty || "");
+    setImage((prev) => (prev.blob ? prev : { url: importedRecipe.imageUrl }));
 
     if (importedRecipe.steps?.length) {
       setSteps(importedRecipe.steps);
@@ -259,6 +269,14 @@ export function RecipeForm({
     setIsSubmitting(true);
 
     try {
+      let imageUrl = image.url;
+      if (image.blob) {
+        imageUrl = await uploadRecipeImage(image.blob);
+      } else if (imageUrl) {
+        imageUrl = await mirrorRemoteImage(imageUrl);
+      }
+
+      const previousUrl = initialRecipe?.imageUrl;
       await onSubmit({
         title: title.trim(),
         description: description.trim() || undefined,
@@ -270,7 +288,11 @@ export function RecipeForm({
         servings: servings ? Number.parseInt(servings, 10) : undefined,
         difficulty: difficulty || undefined,
         isFavorite,
+        imageUrl,
       });
+      if (previousUrl && previousUrl !== imageUrl) {
+        void deleteRecipeImage(previousUrl);
+      }
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "Erro ao salvar receita. Tente novamente.");
     } finally {
@@ -320,6 +342,8 @@ export function RecipeForm({
         </div>
         {!isEditMode && <ImportRecipeDialog onRecipeImported={handleRecipeImported} />}
       </div>
+
+      <RecipeImageField value={image} onChange={setImage} disabled={isSubmitting} />
 
       <div className="space-y-4 rounded-2xl bg-card p-6 shadow-card">
         <div className="space-y-2">

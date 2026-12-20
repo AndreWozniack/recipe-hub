@@ -17,11 +17,13 @@ import { toast } from "sonner";
 
 interface ImportRecipeDialogProps {
   onRecipeImported?: (recipeData: AIRecipeResponse) => void;
+  /** Se informado, mostra "Importar e salvar": salva direto, sem revisar no formulário */
+  onQuickSave?: (recipeData: AIRecipeResponse) => Promise<void> | void;
 }
 
 type Mode = "text" | "url";
 
-export function ImportRecipeDialog({ onRecipeImported }: ImportRecipeDialogProps) {
+export function ImportRecipeDialog({ onRecipeImported, onQuickSave }: ImportRecipeDialogProps) {
   const [open, setOpen] = useState(false);
   const [mode, setMode] = useState<Mode>("url");
   const [recipeText, setRecipeText] = useState("");
@@ -29,7 +31,7 @@ export function ImportRecipeDialog({ onRecipeImported }: ImportRecipeDialogProps
   const [loading, setLoading] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
-  const handleImport = async () => {
+  const handleImport = async (quickSave = false) => {
     setLoading(true);
     setErrorMessage(null);
     const toastId = toast.loading("Processando receita com IA...");
@@ -51,11 +53,15 @@ export function ImportRecipeDialog({ onRecipeImported }: ImportRecipeDialogProps
         parsedRecipe = await parseRecipeWithAI(recipeText);
       }
 
-      toast.success("Receita processada com sucesso!");
+      if (quickSave && onQuickSave) {
+        await onQuickSave(parsedRecipe);
+      } else {
+        toast.success("Receita processada com sucesso!");
+        onRecipeImported?.(parsedRecipe);
+      }
       setRecipeText("");
       setRecipeUrl("");
       setOpen(false);
-      onRecipeImported?.(parsedRecipe);
     } catch (error) {
       const message =
         error instanceof Error ? error.message : "Erro ao importar receita. Tente novamente.";
@@ -135,7 +141,7 @@ export function ImportRecipeDialog({ onRecipeImported }: ImportRecipeDialogProps
                 value={recipeUrl}
                 onChange={(e) => setRecipeUrl(e.target.value)}
                 disabled={loading}
-                onKeyDown={(e) => e.key === "Enter" && !loading && isValid && handleImport()}
+                onKeyDown={(e) => e.key === "Enter" && !loading && isValid && handleImport(false)}
               />
               <p className="text-xs text-muted-foreground">
                 Funciona com a maioria dos sites de receitas.
@@ -164,13 +170,22 @@ export function ImportRecipeDialog({ onRecipeImported }: ImportRecipeDialogProps
             </div>
           )}
 
-          <div className="flex justify-end gap-2">
+          <div className="flex flex-wrap justify-end gap-2">
             <Button variant="outline" onClick={handleClose} disabled={loading}>
               Cancelar
             </Button>
-            <Button onClick={handleImport} disabled={loading || !isValid}>
+            {onQuickSave && (
+              <Button
+                variant="secondary"
+                onClick={() => handleImport(true)}
+                disabled={loading || !isValid}
+              >
+                Importar e salvar
+              </Button>
+            )}
+            <Button onClick={() => handleImport(false)} disabled={loading || !isValid}>
               {loading && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-              {loading ? "Processando..." : "Importar com IA"}
+              {loading ? "Processando..." : onQuickSave ? "Revisar antes" : "Importar com IA"}
             </Button>
           </div>
         </div>

@@ -113,6 +113,7 @@ export default function SharedRecipe() {
         difficulty: recipe.difficulty,
         isFavorite: false,
         cookMode: recipe.cookMode || null,
+        imageUrl: recipe.imageUrl,
       });
 
       toast.success("Receita adicionada à sua biblioteca!");
@@ -283,6 +284,17 @@ export default function SharedRecipe() {
               ) : null}
             </div>
           </div>
+
+          {recipe.imageUrl && (
+            <img
+              src={recipe.imageUrl}
+              alt={recipe.title}
+              className="h-56 w-full rounded-2xl object-cover"
+              onError={(e) => {
+                e.currentTarget.style.display = "none";
+              }}
+            />
+          )}
 
           {/* Meta Info */}
           <div className="flex flex-wrap items-center gap-4 text-muted-foreground">

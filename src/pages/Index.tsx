@@ -23,6 +23,8 @@ import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sh
 import { useRecipes } from "@/contexts/RecipeContext";
 import { Category } from "@/types/recipe";
 import { toast } from "sonner";
+import { AIRecipeResponse } from "@/lib/recipeAI";
+import { mirrorRemoteImage } from "@/lib/recipeImages";
 import { useNavigate } from "react-router-dom";
 
 type FolderFilter = "all" | "unfiled" | string;
@@ -37,7 +39,31 @@ const Index = () => {
     createFolder,
     deleteFolder,
     updateRecipe,
+    addRecipe,
   } = useRecipes();
+
+  const handleQuickSave = async (parsed: AIRecipeResponse) => {
+    if (parsed.ingredients.length === 0 || parsed.steps.length === 0) {
+      throw new Error("A receita veio incompleta. Use \"Revisar antes\" para completar.");
+    }
+    const imageUrl = parsed.imageUrl ? await mirrorRemoteImage(parsed.imageUrl) : undefined;
+    const saved = await addRecipe({
+      title: parsed.title,
+      description: parsed.description,
+      categories: parsed.categories,
+      ingredients: parsed.ingredients,
+      steps: parsed.steps,
+      instructions: parsed.steps.join("\n"),
+      prepTime: parsed.prepTime,
+      servings: parsed.servings,
+      difficulty: parsed.difficulty,
+      isFavorite: false,
+      imageUrl,
+    });
+    toast.success(`"${saved.title}" salva!`, {
+      action: { label: "Abrir", onClick: () => navigate(`/receita/${saved.id}`) },
+    });
+  };
   const [searchQuery, setSearchQuery] = useState("");
   const [selectedCategories, setSelectedCategories] = useState<Category[]>([]);
   const [showFavorites, setShowFavorites] = useState(false);
@@ -435,6 +461,7 @@ const Index = () => {
 
                 {/* Import IA */}
                 <ImportRecipeDialog
+                  onQuickSave={handleQuickSave}
                   onRecipeImported={(recipe) =>
                     navigate("/nova-receita", { state: { importedRecipe: recipe } })
                   }

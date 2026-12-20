@@ -229,6 +229,16 @@ export default function RecipeDetail() {
             <div className="flex h-56 items-center justify-center">
               <ChefHat className="h-24 w-24 text-primary/30" />
             </div>
+            {recipe.imageUrl && (
+              <img
+                src={recipe.imageUrl}
+                alt={recipe.title}
+                className="absolute inset-0 h-full w-full object-cover"
+                onError={(e) => {
+                  e.currentTarget.style.display = "none";
+                }}
+              />
+            )}
             <button
               onClick={() => toggleFavorite(recipe.id)}
               className="absolute right-4 top-4 flex h-10 w-10 items-center justify-center rounded-full bg-background/80 backdrop-blur-sm transition-transform hover:scale-110"

@@ -80,6 +80,17 @@ export function RecipeCard({ recipe, index, folder }: RecipeCardProps) {
         <div className="absolute inset-0 flex items-center justify-center">
           <ChefHat className="h-16 w-16 text-primary/30" />
         </div>
+        {recipe.imageUrl && (
+          <img
+            src={recipe.imageUrl}
+            alt={recipe.title}
+            loading="lazy"
+            className="absolute inset-0 h-full w-full object-cover"
+            onError={(e) => {
+              e.currentTarget.style.display = "none";
+            }}
+          />
+        )}
 
         {/* Favorite button */}
         <button

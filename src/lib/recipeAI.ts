@@ -14,6 +14,8 @@ export interface AIRecipeResponse {
   servings?: number;
   difficulty?: Difficulty;
   categories: Category[];
+  imageUrl?: string;
+  sourceUrl?: string;
 }
 
 /**
@@ -221,5 +223,7 @@ export function normalizeAIResponse(
     servings: response.servings,
     difficulty,
     categories,
+    imageUrl: typeof response.imageUrl === "string" ? response.imageUrl : undefined,
+    sourceUrl: typeof response.sourceUrl === "string" ? response.sourceUrl : undefined,
   };
 }

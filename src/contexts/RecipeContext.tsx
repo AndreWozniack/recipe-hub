@@ -1,7 +1,7 @@
 import React, { createContext, useContext } from "react";
 import { Recipe, Ingredient, RecipeFolder } from "@/types/recipe";
 import { useRepository } from "@/hooks/useRepository";
-import { ShoppingListItem } from "@/data/repositories";
+import { ExtraShoppingItem, ShoppingListItem } from "@/data/repositories";
 import { useAuth } from "@/auth/AuthContext";
 
 interface RecipeContextType {
@@ -26,6 +26,9 @@ interface RecipeContextType {
   addToShoppingList: (recipeId: string, recipeName: string) => Promise<void>;
   removeFromShoppingList: (recipeId: string) => Promise<void>;
   clearShoppingList: () => Promise<void>;
+  extraItems: ExtraShoppingItem[];
+  addExtraItem: (text: string) => Promise<void>;
+  removeExtraItem: (id: string) => Promise<void>;
   getShoppingListIngredients: () => Ingredient[];
   refresh: () => Promise<void>;
 }
