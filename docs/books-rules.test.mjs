@@ -1,0 +1,62 @@
+// Teste das regras de docs/firebase-rules-books.json no emulador do Realtime Database.
+// Uso: firebase emulators:start --only database (porta 9000, rules = este JSON sem a chave _comment) e depois: node docs/books-rules.test.mjs
+// Requer: npm i -D @firebase/rules-unit-testing
+import { initializeTestEnvironment, assertFails, assertSucceeds } from "@firebase/rules-unit-testing";
+import fs from "fs";
+const env = await initializeTestEnvironment({
+  projectId: "demo-test",
+  database: { host: "127.0.0.1", port: 9000, rules: JSON.stringify({ rules: JSON.parse(fs.readFileSync(new URL("./firebase-rules-books.json", import.meta.url), "utf8")).rules }) },
+});
+await env.clearDatabase();
+let pass = 0, fail = 0;
+const t = async (name, p) => { try { await p; pass++; console.log("ok  ", name); } catch (e) { fail++; console.log("FAIL", name, String(e.message).slice(0, 90)); } };
+const db = (u) => env.authenticatedContext(u).database();
+const B = "book1";
+const owner = db("owner");
+
+await t("dono cria info", assertSucceeds(owner.ref(`books/${B}/info`).set({ name: "Família", ownerId: "owner", createdAt: "x" })));
+await t("estranho NÃO cria info de livro existente", assertFails(db("eve").ref(`books/${B}/info`).set({ name: "x", ownerId: "eve" })));
+await t("dono cria membro owner", assertSucceeds(owner.ref(`books/${B}/members/owner`).set({ role: "owner", joinedAt: "x" })));
+await t("estranho NÃO se faz owner", assertFails(db("eve").ref(`books/${B}/members/eve`).set({ role: "owner", joinedAt: "x" })));
+await t("estranho NÃO lê o livro", assertFails(db("eve").ref(`books/${B}`).get()));
+await t("dono cria convite editor", assertSucceeds(owner.ref(`invites/c1`).set({ bookId: B, bookName: "Família", role: "editor", expiresAt: Date.now() + 1e6, createdBy: "owner" })));
+await t("estranho NÃO cria convite", assertFails(db("eve").ref(`invites/c2`).set({ bookId: B, bookName: "x", role: "editor", expiresAt: Date.now() + 1e6, createdBy: "eve" })));
+await t("convite com papel owner é rejeitado", assertFails(owner.ref(`invites/c3`).set({ bookId: B, bookName: "x", role: "owner", expiresAt: Date.now() + 1e6, createdBy: "owner" })));
+await t("logado lê convite", assertSucceeds(db("ana").ref("invites/c1").get()));
+await t("ana entra como editor com convite", assertSucceeds(db("ana").ref(`books/${B}/members/ana`).set({ role: "editor", joinedAt: "x", inviteCode: "c1" })));
+await t("bob NÃO entra como owner usando convite editor", assertFails(db("bob").ref(`books/${B}/members/bob`).set({ role: "owner", joinedAt: "x", inviteCode: "c1" })));
+await t("bob NÃO entra sem convite", assertFails(db("bob").ref(`books/${B}/members/bob`).set({ role: "editor", joinedAt: "x" })));
+await t("convite expirado não vale", (async () => {
+  await owner.ref(`invites/old`).set({ bookId: B, bookName: "x", role: "viewer", expiresAt: Date.now() - 1000, createdBy: "owner" });
+  await assertFails(db("zed").ref(`books/${B}/members/zed`).set({ role: "viewer", joinedAt: "x", inviteCode: "old" }));
+})());
+await t("leitor entra com convite viewer", (async () => {
+  await owner.ref(`invites/v1`).set({ bookId: B, bookName: "x", role: "viewer", expiresAt: Date.now() + 1e6, createdBy: "owner" });
+  await assertSucceeds(db("lia").ref(`books/${B}/members/lia`).set({ role: "viewer", joinedAt: "x", inviteCode: "v1" }));
+})());
+await t("editor adiciona receita", assertSucceeds(db("ana").ref(`books/${B}/recipes/r1`).set({ title: "Bolo", addedBy: "ana" })));
+await t("editor edita receita de outro (dono)", assertSucceeds(owner.ref(`books/${B}/recipes/r1/title`).set("Bolo 2")));
+await t("editor edita receita criada por outro", assertSucceeds(db("ana").ref(`books/${B}/recipes/r1/title`).set("Bolo 3")));
+await t("leitor lê receitas", assertSucceeds(db("lia").ref(`books/${B}/recipes`).get()));
+await t("leitor NÃO escreve receita", assertFails(db("lia").ref(`books/${B}/recipes/r2`).set({ title: "x" })));
+await t("leitor NÃO remove receita", assertFails(db("lia").ref(`books/${B}/recipes/r1`).remove()));
+await t("editor remove receita", assertSucceeds(db("ana").ref(`books/${B}/recipes/r1`).remove()));
+await t("editor NÃO promove a si mesmo", assertFails(db("ana").ref(`books/${B}/members/ana/role`).set("owner")));
+await t("editor NÃO cria convite", assertFails(db("ana").ref(`invites/c9`).set({ bookId: B, bookName: "x", role: "editor", expiresAt: Date.now() + 1e6, createdBy: "ana" })));
+await t("editor NÃO remove outro membro", assertFails(db("ana").ref(`books/${B}/members/lia`).remove()));
+await t("dono muda papel", assertSucceeds(owner.ref(`books/${B}/members/lia/role`).set("editor")));
+await t("dono remove membro", assertSucceeds(owner.ref(`books/${B}/members/lia`).remove()));
+await t("ex-membro NÃO lê mais", assertFails(db("lia").ref(`books/${B}/recipes`).get()));
+await t("membro sai sozinho", assertSucceeds(db("ana").ref(`books/${B}/members/ana`).remove()));
+await t("dono NÃO sai (órfão)", assertFails(owner.ref(`books/${B}/members/owner`).remove()));
+await t("editor NÃO renomeia livro", (async () => {
+  await owner.ref(`invites/e2`).set({ bookId: B, bookName: "x", role: "editor", expiresAt: Date.now() + 1e6, createdBy: "owner" });
+  await db("ana").ref(`books/${B}/members/ana`).set({ role: "editor", joinedAt: "x", inviteCode: "e2" });
+  await assertFails(db("ana").ref(`books/${B}/info/name`).set("hack"));
+})());
+await t("userBooks: só o próprio", assertFails(db("eve").ref("userBooks/ana/x").set(true)));
+await t("userBooks: próprio ok", assertSucceeds(db("ana").ref("userBooks/ana/x").set(true)));
+await t("dono exclui livro", assertSucceeds(owner.ref(`books/${B}`).remove()));
+await t("entrar em livro excluído via convite antigo falha", assertFails(db("zed").ref(`books/${B}/members/zed`).set({ role: "viewer", joinedAt: "x", inviteCode: "v1" })));
+console.log(`\n${pass} ok, ${fail} falhas`);
+await env.cleanup();
