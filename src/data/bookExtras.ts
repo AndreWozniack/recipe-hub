@@ -66,7 +66,7 @@ export const removeComment = (bookId: string, recipeId: string, id: string) =>
 /** Guarda como a receita estava antes de uma edição, para poder desfazer. */
 export async function saveRevision(bookId: string, recipeId: string, data: Record<string, unknown>) {
   const { uid, name } = me();
-  await // O Realtime Database recusa undefined, inclusive dentro de ingredientes.
+  // O Realtime Database recusa undefined, inclusive dentro de ingredientes.
   const plain = JSON.parse(JSON.stringify(data));
   await set(push(at(bookId, `history/${recipeId}`)), { data: plain, uid, name, savedAt: Date.now() });
 }
