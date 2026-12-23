@@ -13,6 +13,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { useToast } from "@/hooks/use-toast";
 import { ThemeToggle } from "@/components/layout/ThemeToggle";
+import { AdminMenuItem } from "@/components/layout/AdminMenuItem";
 
 export function Header() {
   const location = useLocation();
@@ -147,6 +148,7 @@ export function Header() {
                     Meu Perfil
                   </Link>
                 </DropdownMenuItem>
+                <AdminMenuItem uid={user.id} />
                 <DropdownMenuItem
                   onClick={handleSignOut}
                   className="text-destructive"
