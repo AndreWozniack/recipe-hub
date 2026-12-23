@@ -12,6 +12,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { useToast } from "@/hooks/use-toast";
+import { ThemeToggle } from "@/components/layout/ThemeToggle";
 
 export function Header() {
   const location = useLocation();
@@ -42,12 +43,12 @@ export function Header() {
           <div className="flex h-10 w-10 items-center justify-center rounded-xl gradient-primary">
             <ChefHat className="h-5 w-5 text-primary-foreground" />
           </div>
-          <span className="font-display text-xl font-semibold text-foreground">
+          <span className="hidden font-display text-xl font-semibold text-foreground md:inline">
             Minhas Receitas
           </span>
         </Link>
 
-        <nav className="flex items-center gap-2">
+        <nav className="flex items-center gap-0.5 sm:gap-2">
           <Link to="/">
             <Button
               variant={location.pathname === "/" ? "default" : "ghost"}
@@ -116,6 +117,8 @@ export function Header() {
               )}
             </Button>
           </Link>
+
+          <ThemeToggle />
 
           {isAuthenticated && user && (
             <DropdownMenu>

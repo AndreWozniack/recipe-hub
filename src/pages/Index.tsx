@@ -169,26 +169,7 @@ const Index = () => {
       <Header />
 
       <main className="container mx-auto px-4 py-8">
-        {/* Hero Section */}
-        <motion.section
-          initial={{ opacity: 0, y: 20 }}
-          animate={{ opacity: 1, y: 0 }}
-          className="mb-10 text-center"
-        >
-          <div className="inline-flex items-center gap-2 rounded-full bg-primary/10 px-4 py-2 text-sm text-primary">
-            <ChefHat className="h-4 w-4" />
-            Meu Livro de Receitas
-          </div>
-          <h1 className="mt-4 font-display text-4xl font-bold tracking-tight text-foreground sm:text-5xl">
-            Suas receitas favoritas
-            <br />
-            <span className="text-primary">em um só lugar</span>
-          </h1>
-          <p className="mx-auto mt-4 max-w-xl text-lg text-muted-foreground">
-            Organize suas receitas, gere listas de compras e nunca mais perca
-            aquela receita especial.
-          </p>
-        </motion.section>
+        <h1 className="sr-only">Minhas receitas</h1>
 
         <div className="grid gap-8 lg:grid-cols-[280px_minmax(0,1fr)]">
           {/* Sidebar — desktop */}
@@ -543,7 +524,32 @@ const Index = () => {
             </div>
           ) : null}
 
-          {!loading && !error && filteredRecipes.length === 0 ? (
+          {!loading && !error && recipes.length === 0 ? (
+            <div className="flex flex-col items-center py-20 text-center">
+              <div className="flex h-16 w-16 items-center justify-center rounded-full bg-primary/10">
+                <ChefHat className="h-8 w-8 text-primary" />
+              </div>
+              <h2 className="mt-4 font-display text-xl font-semibold text-foreground">
+                Cole um link para começar
+              </h2>
+              <p className="mt-2 max-w-sm text-muted-foreground">
+                Importe de um site, de um texto ou de uma foto. Ou escreva a sua.
+              </p>
+              <div className="mt-4 flex gap-2">
+                <ImportRecipeDialog
+                  onQuickSave={handleQuickSave}
+                  onRecipeImported={(recipe) =>
+                    navigate("/nova-receita", { state: { importedRecipe: recipe } })
+                  }
+                />
+                <Button size="sm" onClick={() => navigate("/nova-receita")}>
+                  Escrever receita
+                </Button>
+              </div>
+            </div>
+          ) : null}
+
+          {!loading && !error && recipes.length > 0 && filteredRecipes.length === 0 ? (
             <motion.div
               initial={{ opacity: 0 }}
               animate={{ opacity: 1 }}

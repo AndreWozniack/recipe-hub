@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { useAuth } from "@/auth/AuthContext";
+import { BackupCard } from "@/components/recipes/BackupCard";
 import { Header } from "@/components/layout/Header";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -242,6 +243,8 @@ export default function UserProfile() {
               )}
             </CardContent>
           </Card>
+
+          <BackupCard />
 
           <Card>
             <CardHeader>
