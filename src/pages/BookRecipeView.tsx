@@ -1,14 +1,22 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { RecipeImage } from "@/components/recipes/RecipeImage";
 import { useNavigate, useParams } from "react-router-dom";
-import { ArrowLeft, BookDown, ChefHat, Clock, Loader2, Pencil, ShoppingCart, Trash2, Users } from "lucide-react";
+import { BookDown, ChefHat, Clock, Loader2, MoreVertical, Pencil, ShoppingCart, Trash2, Users } from "lucide-react";
 import { RecipeComments } from "@/components/books/RecipeComments";
 import { RecipeHistory } from "@/components/books/RecipeHistory";
 import { addShoppingItems } from "@/data/bookExtras";
 import { Header } from "@/components/layout/Header";
+import { BookReader } from "@/components/reader/BookReader";
 import { Button } from "@/components/ui/button";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import { useRecipes } from "@/contexts/RecipeContext";
-import { getBook, getBookRecipe, removeBookRecipe } from "@/data/books";
+import { getBook, getBookRecipes, removeBookRecipe } from "@/data/books";
 import { bookRecipeToPersonalDraft, canEditRecipes } from "@/lib/bookPermissions";
 import { BookRecipe, BookSummary } from "@/types/book";
 import { CATEGORIES, DIFFICULTY_LABELS } from "@/types/recipe";
@@ -19,20 +27,29 @@ const BookRecipeView = () => {
   const navigate = useNavigate();
   const { addRecipe } = useRecipes();
   const [book, setBook] = useState<BookSummary | null>(null);
-  const [recipe, setRecipe] = useState<BookRecipe | null | undefined>(undefined);
+  const [recipes, setRecipes] = useState<BookRecipe[] | null>(null);
   const [busy, setBusy] = useState(false);
   const [version, setVersion] = useState(0);
 
+  // O livro inteiro vem de uma vez: é o índice, e virar a página fica instantâneo.
   useEffect(() => {
-    Promise.all([getBook(bookId), getBookRecipe(bookId, recipeId)])
-      .then(([b, r]) => {
-        setBook(b);
-        setRecipe(r);
+    let active = true;
+    Promise.all([getBook(bookId), getBookRecipes(bookId)])
+      .then(([foundBook, foundRecipes]) => {
+        if (!active) return;
+        setBook(foundBook);
+        setRecipes(foundRecipes);
       })
-      .catch(() => setRecipe(null));
-  }, [bookId, recipeId, version]);
+      .catch(() => active && setRecipes([]));
+    return () => {
+      active = false;
+    };
+  }, [bookId, version]);
 
-  if (recipe === undefined) {
+  const pathFor = useCallback((id: string) => `/livros/${bookId}/receita/${id}`, [bookId]);
+  const recipe = recipes?.find((item) => item.id === recipeId);
+
+  if (!recipes) {
     return (
       <div className="min-h-screen bg-background">
         <Header />
@@ -101,39 +118,73 @@ const BookRecipeView = () => {
 
   const categories = recipe.categories.map((id) => CATEGORIES.find((c) => c.id === id)).filter(Boolean);
 
-  return (
-    <div className="min-h-screen bg-background">
-      <Header />
-      <main className="container mx-auto max-w-4xl space-y-6 px-4 py-8">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <Button variant="ghost" className="gap-2" onClick={() => navigate(`/livros/${bookId}`)}>
-            <ArrowLeft className="h-5 w-5" />
-            {book.name}
-          </Button>
-          <div className="flex flex-wrap gap-2">
-            <Button onClick={() => void handleCopy()} disabled={busy} className="gap-2">
-              <BookDown className="h-4 w-4" />
-              Trazer para meu livro
+  const actions = (
+    <>
+      <Button size="sm" onClick={() => void handleCopy()} disabled={busy} className="gap-2">
+        <BookDown className="h-4 w-4" />
+        <span className="sr-only sm:not-sr-only">Trazer para meu livro</span>
+      </Button>
+      {canEdit && (
+        <DropdownMenu>
+          <DropdownMenuTrigger asChild>
+            <Button variant="outline" size="icon" className="h-9 w-9 shrink-0" aria-label="Mais ações">
+              <MoreVertical className="h-4 w-4" />
             </Button>
-            {canEdit && (
-              <>
-                <Button variant="outline" className="gap-2" onClick={() => void handleShop()}>
-                  <ShoppingCart className="h-4 w-4" />
-                  Comprar
-                </Button>
-                <Button variant="outline" className="gap-2" onClick={() => navigate(`/livros/${bookId}/receita/${recipeId}/editar`)}>
-                  <Pencil className="h-4 w-4" />
-                  Editar
-                </Button>
-                <Button variant="destructive" className="gap-2" disabled={busy} onClick={() => void handleRemove()}>
-                  <Trash2 className="h-4 w-4" />
-                  Remover
-                </Button>
-              </>
-            )}
-          </div>
-        </div>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="end">
+            <DropdownMenuItem onSelect={() => navigate(`${pathFor(recipeId)}/editar`)}>
+              <Pencil className="mr-2 h-4 w-4" />
+              Editar
+            </DropdownMenuItem>
+            <DropdownMenuItem onSelect={() => void handleShop()}>
+              <ShoppingCart className="mr-2 h-4 w-4" />
+              Comprar ingredientes
+            </DropdownMenuItem>
+            <DropdownMenuSeparator />
+            <DropdownMenuItem
+              disabled={busy}
+              onSelect={() => void handleRemove()}
+              className="text-destructive focus:text-destructive"
+            >
+              <Trash2 className="mr-2 h-4 w-4" />
+              Remover do livro
+            </DropdownMenuItem>
+          </DropdownMenuContent>
+        </DropdownMenu>
+      )}
+    </>
+  );
 
+  const after = (
+    <>
+      <RecipeComments
+        key={`comments-${recipeId}`}
+        bookId={bookId}
+        recipeId={recipeId}
+        isOwner={book.role === "owner"}
+      />
+      {canEdit && (
+        <RecipeHistory
+          key={`history-${recipeId}-${version}`}
+          bookId={bookId}
+          recipeId={recipeId}
+          onRestored={() => setVersion((v) => v + 1)}
+        />
+      )}
+    </>
+  );
+
+  return (
+    <BookReader
+      title={book.name}
+      backTo={`/livros/${bookId}`}
+      pages={recipes}
+      currentId={recipeId}
+      pathFor={pathFor}
+      actions={actions}
+      after={after}
+    >
+      <div className="space-y-6">
         <div className="relative h-56 overflow-hidden rounded-2xl bg-gradient-to-br from-primary/20 via-primary/10 to-secondary">
           <div className="flex h-full items-center justify-center">
             <ChefHat className="h-24 w-24 text-primary/30" />
@@ -203,18 +254,8 @@ const BookRecipeView = () => {
             ))}
           </ol>
         </section>
-
-        <RecipeComments bookId={bookId} recipeId={recipeId} isOwner={book.role === "owner"} />
-        {canEdit && (
-          <RecipeHistory
-            key={version}
-            bookId={bookId}
-            recipeId={recipeId}
-            onRestored={() => setVersion((v) => v + 1)}
-          />
-        )}
-      </main>
-    </div>
+      </div>
+    </BookReader>
   );
 };
 

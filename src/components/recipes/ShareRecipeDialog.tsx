@@ -5,7 +5,6 @@ import {
   DialogDescription,
   DialogHeader,
   DialogTitle,
-  DialogTrigger,
 } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import {
@@ -33,15 +32,16 @@ import { useAuth } from "@/auth/AuthContext";
 
 interface ShareRecipeDialogProps {
   recipe: Recipe;
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
 }
 
 interface ShareableRepository {
   shareRecipe(recipeId: string): Promise<string>;
 }
 
-export function ShareRecipeDialog({ recipe }: ShareRecipeDialogProps) {
+export function ShareRecipeDialog({ recipe, open, onOpenChange }: ShareRecipeDialogProps) {
   const { user } = useAuth();
-  const [open, setOpen] = useState(false);
   const [loading, setLoading] = useState(false);
   const [shareLink, setShareLink] = useState("");
   const [qrCodeUrl, setQrCodeUrl] = useState("");
@@ -86,13 +86,7 @@ export function ShareRecipeDialog({ recipe }: ShareRecipeDialogProps) {
   };
 
   return (
-    <Dialog open={open} onOpenChange={setOpen}>
-      <DialogTrigger asChild>
-        <Button variant="outline" size="sm" className="gap-2">
-          <Share2 className="h-4 w-4" />
-          Compartilhar
-        </Button>
-      </DialogTrigger>
+    <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-w-md">
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">

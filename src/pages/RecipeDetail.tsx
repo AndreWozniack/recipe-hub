@@ -1,10 +1,7 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useState } from "react";
 import { RecipeImage } from "@/components/recipes/RecipeImage";
 import { useParams, useNavigate } from "react-router-dom";
-import { motion } from "framer-motion";
 import {
-  ArrowLeft,
-  ArrowRight,
   Clock,
   Users,
   Heart,
@@ -36,8 +33,11 @@ import { toast } from "sonner";
 import { cn } from "@/lib/utils";
 import { exportRecipeToPDF } from "@/lib/exportPDF";
 import { Header } from "@/components/layout/Header";
+import { BookReader } from "@/components/reader/BookReader";
 import { RecipeJournal } from "@/components/recipes/RecipeJournal";
 import { buildCookModeIngredients } from "@/lib/recipeCooking";
+
+const recipePath = (recipeId: string) => `/receita/${recipeId}`;
 
 export default function RecipeDetail() {
   const { id } = useParams<{ id: string }>();
@@ -52,16 +52,8 @@ export default function RecipeDetail() {
     updateRecipe,
   } = useRecipes();
 
-  const recipeIndex = useMemo(
-    () => recipes.findIndex((item) => item.id === id),
-    [id, recipes],
-  );
-  const recipe = recipeIndex >= 0 ? recipes[recipeIndex] : null;
-  const previousRecipe = recipeIndex > 0 ? recipes[recipeIndex - 1] : null;
-  const nextRecipe =
-    recipeIndex >= 0 && recipeIndex < recipes.length - 1
-      ? recipes[recipeIndex + 1]
-      : null;
+  const recipe = recipes.find((item) => item.id === id) ?? null;
+  const [openDialog, setOpenDialog] = useState<"share" | "book" | null>(null);
 
   // Porções escolhidas só valem para a receita aberta.
   const [chosenServings, setChosenServings] = useState<number | null>(null);
@@ -133,125 +125,65 @@ export default function RecipeDetail() {
     }
   };
 
+  const actions = (
+    <>
+      <Button size="sm" className="gap-2" aria-label="Fazer receita" onClick={() => navigate(cookPath)}>
+        <PlayCircle className="hidden h-4 w-4 sm:block" />
+        <span>
+          Fazer<span className="hidden sm:inline"> receita</span>
+        </span>
+      </Button>
+      <Button variant="outline" size="sm" className="hidden sm:inline-flex" onClick={handleExportPDF}>
+        <Download className="mr-2 h-4 w-4" />
+        PDF
+      </Button>
+      <DropdownMenu>
+        <DropdownMenuTrigger asChild>
+          <Button variant="outline" size="icon" className="h-9 w-9 shrink-0" aria-label="Mais ações">
+            <MoreVertical className="h-4 w-4" />
+          </Button>
+        </DropdownMenuTrigger>
+        <DropdownMenuContent align="end">
+          <DropdownMenuItem onSelect={() => navigate(`/receita/${recipe.id}/editar`)}>
+            <Pencil className="mr-2 h-4 w-4" />
+            Editar
+          </DropdownMenuItem>
+          <DropdownMenuItem onSelect={() => setOpenDialog("share")}>
+            <Share2 className="mr-2 h-4 w-4" />
+            Compartilhar
+          </DropdownMenuItem>
+          <DropdownMenuItem onSelect={() => setOpenDialog("book")}>
+            <BookOpen className="mr-2 h-4 w-4" />
+            Adicionar a um livro
+          </DropdownMenuItem>
+          <DropdownMenuItem className="sm:hidden" onSelect={handleExportPDF}>
+            <Download className="mr-2 h-4 w-4" />
+            Exportar PDF
+          </DropdownMenuItem>
+          <DropdownMenuSeparator />
+          <DropdownMenuItem
+            onSelect={() => void handleDelete()}
+            className="text-destructive focus:text-destructive"
+          >
+            <Trash2 className="mr-2 h-4 w-4" />
+            Excluir receita
+          </DropdownMenuItem>
+        </DropdownMenuContent>
+      </DropdownMenu>
+    </>
+  );
+
   return (
-    <div className="min-h-screen bg-background">
-      <Header />
-      <div className="container mx-auto max-w-4xl px-4 py-8">
-        <motion.div
-          initial={{ opacity: 0 }}
-          animate={{ opacity: 1 }}
-          transition={{ duration: 0.4 }}
-          className="space-y-6"
-        >
-          <div className="flex items-center justify-between gap-3">
-            <Button variant="ghost" className="gap-2" onClick={() => navigate("/")}>
-              <ArrowLeft className="h-5 w-5" />
-              <span className="hidden sm:inline">Voltar para receitas</span>
-            </Button>
-
-            <div className="flex items-center gap-2">
-              {/* Ação principal — sempre visível */}
-              <Button
-                size="sm"
-                className="gap-2"
-                onClick={() => navigate(cookPath)}
-              >
-                <PlayCircle className="h-4 w-4" />
-                <span>Fazer receita</span>
-              </Button>
-
-              {/* Ações secundárias — desktop */}
-              <div className="hidden items-center gap-2 sm:flex">
-                <Button variant="outline" size="sm" onClick={handleExportPDF}>
-                  <Download className="mr-2 h-4 w-4" />
-                  PDF
-                </Button>
-                <ShareRecipeDialog recipe={recipe} />
-                <AddToBookDialog recipe={recipe} />
-                <Button
-                  variant="outline"
-                  size="sm"
-                  onClick={() => navigate(`/receita/${recipe.id}/editar`)}
-                >
-                  <Pencil className="mr-2 h-4 w-4" />
-                  Editar
-                </Button>
-                <Button variant="destructive" size="sm" onClick={handleDelete}>
-                  <Trash2 className="mr-2 h-4 w-4" />
-                  Excluir
-                </Button>
-              </div>
-
-              {/* Ações secundárias — mobile dropdown */}
-              <DropdownMenu>
-                <DropdownMenuTrigger asChild>
-                  <Button variant="outline" size="icon" className="sm:hidden">
-                    <MoreVertical className="h-4 w-4" />
-                  </Button>
-                </DropdownMenuTrigger>
-                <DropdownMenuContent align="end">
-                  <DropdownMenuItem onClick={() => navigate(`/receita/${recipe.id}/editar`)}>
-                    <Pencil className="mr-2 h-4 w-4" />
-                    Editar
-                  </DropdownMenuItem>
-                  <DropdownMenuItem onSelect={() => navigate("/livros")}>
-                    <BookOpen className="mr-2 h-4 w-4" />
-                    Livros compartilhados
-                  </DropdownMenuItem>
-                  <DropdownMenuItem onClick={handleExportPDF}>
-                    <Download className="mr-2 h-4 w-4" />
-                    Exportar PDF
-                  </DropdownMenuItem>
-                  <DropdownMenuItem onClick={handleAddToList}>
-                    <ShoppingCart className="mr-2 h-4 w-4" />
-                    {isInShoppingList ? "Na lista de compras" : "Adicionar à lista"}
-                  </DropdownMenuItem>
-                  <DropdownMenuSeparator />
-                  <DropdownMenuItem
-                    onClick={handleDelete}
-                    className="text-destructive focus:text-destructive"
-                  >
-                    <Trash2 className="mr-2 h-4 w-4" />
-                    Excluir receita
-                  </DropdownMenuItem>
-                </DropdownMenuContent>
-              </DropdownMenu>
-            </div>
-          </div>
-
-          <div className="rounded-2xl border border-border bg-card p-4 shadow-card">
-            <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-              <div>
-                <p className="text-sm text-muted-foreground">
-                  Receita {recipeIndex + 1} de {recipes.length}
-                </p>
-                <p className="text-sm text-muted-foreground">
-                  Navegue entre receitas sem voltar para a lista
-                </p>
-              </div>
-              <div className="flex gap-2">
-                <Button
-                  variant="secondary"
-                  onClick={() =>
-                    previousRecipe && navigate(`/receita/${previousRecipe.id}`)
-                  }
-                  disabled={!previousRecipe}
-                >
-                  <ArrowLeft className="mr-2 h-4 w-4" />
-                  Anterior
-                </Button>
-                <Button
-                  variant="secondary"
-                  onClick={() => nextRecipe && navigate(`/receita/${nextRecipe.id}`)}
-                  disabled={!nextRecipe}
-                >
-                  Próxima
-                  <ArrowRight className="ml-2 h-4 w-4" />
-                </Button>
-              </div>
-            </div>
-          </div>
-
+    <>
+      <BookReader
+        title="Minhas Receitas"
+        backTo="/"
+        pages={recipes}
+        currentId={recipe.id}
+        pathFor={recipePath}
+        actions={actions}
+      >
+        <div className="space-y-6">
           <div className="relative overflow-hidden rounded-2xl bg-gradient-to-br from-primary/20 via-primary/10 to-secondary">
             <div className="flex h-56 items-center justify-center">
               <ChefHat className="h-24 w-24 text-primary/30" />
@@ -397,8 +329,19 @@ export default function RecipeDetail() {
             recipe={recipe}
             onUpdate={(updates) => updateRecipe(recipe.id, updates)}
           />
-        </motion.div>
-      </div>
-    </div>
+        </div>
+      </BookReader>
+      <ShareRecipeDialog
+        key={`share-${recipe.id}`}
+        recipe={recipe}
+        open={openDialog === "share"}
+        onOpenChange={(open) => setOpenDialog(open ? "share" : null)}
+      />
+      <AddToBookDialog
+        recipe={recipe}
+        open={openDialog === "book"}
+        onOpenChange={(open) => setOpenDialog(open ? "book" : null)}
+      />
+    </>
   );
 }
