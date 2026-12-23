@@ -1,6 +1,7 @@
 import { Document, Image, Link, Page, StyleSheet, Text, View, pdf } from "@react-pdf/renderer";
 import { PdfRecipe } from "@/lib/pdf/content";
 import { PdfOptions } from "@/lib/pdf/options";
+import { groupBySection } from "@/lib/sections";
 
 const ACCENT = "#c2551f";
 const INK = "#2b2420";
@@ -20,6 +21,7 @@ const styles = StyleSheet.create({
   meta: { color: ACCENT, marginTop: 8 },
   photo: { width: "100%", height: 220, objectFit: "cover", borderRadius: 6, marginTop: 14 },
   section: { fontFamily: "Times-Bold", fontSize: 16, color: ACCENT, marginTop: 20, marginBottom: 8, borderBottomWidth: 1, borderBottomColor: ACCENT, paddingBottom: 3 },
+  division: { fontFamily: "Times-Bold", marginTop: 6, marginBottom: 4 },
   ingredients: { flexDirection: "row", flexWrap: "wrap" },
   ingredient: { width: "50%", flexDirection: "row", paddingVertical: 2, paddingRight: 10 },
   bullet: { width: 12, color: ACCENT },
@@ -92,24 +94,38 @@ function RecipeBookDocument({ recipes, title, options, pages, onPage }: Props) {
           {recipe.ingredients.length > 0 && (
             <View>
               <Text style={styles.section} minPresenceAhead={40}>Ingredientes</Text>
-              <View style={styles.ingredients}>
-                {recipe.ingredients.map((ingredient, i) => (
-                  <View key={i} style={styles.ingredient} wrap={false}>
-                    <Text style={styles.bullet}>•</Text>
-                    <Text style={styles.grow}>{ingredient}</Text>
+              {groupBySection(recipe.ingredients, (_, i) => recipe.ingredientSections[i]).map((group) => (
+                <View key={group.items[0].index}>
+                  {group.section !== "" && (
+                    <Text style={styles.division} minPresenceAhead={30}>{group.section}</Text>
+                  )}
+                  <View style={styles.ingredients}>
+                    {group.items.map(({ item, index }) => (
+                      <View key={index} style={styles.ingredient} wrap={false}>
+                        <Text style={styles.bullet}>•</Text>
+                        <Text style={styles.grow}>{item}</Text>
+                      </View>
+                    ))}
                   </View>
-                ))}
-              </View>
+                </View>
+              ))}
             </View>
           )}
 
           {recipe.steps.length > 0 && (
             <View>
               <Text style={styles.section} minPresenceAhead={60}>Modo de preparo</Text>
-              {recipe.steps.map((step, i) => (
-                <View key={i} style={styles.step} wrap={false}>
-                  <Text style={styles.stepNumber}>{i + 1}.</Text>
-                  <Text style={styles.grow}>{step}</Text>
+              {groupBySection(recipe.steps, (_, i) => recipe.stepSections[i]).map((group) => (
+                <View key={group.items[0].index}>
+                  {group.section !== "" && (
+                    <Text style={styles.division} minPresenceAhead={40}>{group.section}</Text>
+                  )}
+                  {group.items.map(({ item, index }) => (
+                    <View key={index} style={styles.step} wrap={false}>
+                      <Text style={styles.stepNumber}>{index + 1}.</Text>
+                      <Text style={styles.grow}>{item}</Text>
+                    </View>
+                  ))}
                 </View>
               ))}
             </View>
