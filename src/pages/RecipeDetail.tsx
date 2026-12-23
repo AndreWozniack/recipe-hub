@@ -172,7 +172,7 @@ export default function RecipeDetail() {
   return (
     <>
       <BookReader
-        title="Minhas Receitas"
+        title="Hub Receitas"
         backTo="/"
         pages={recipes}
         currentId={recipe.id}

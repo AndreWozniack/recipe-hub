@@ -23,6 +23,8 @@ import NotFound from "./pages/NotFound";
 import UserProfile from "./pages/UserProfile";
 import EditRecipe from "./pages/EditRecipe";
 import Landing from "./pages/Landing";
+import { MarketingPage } from "@/marketing/MarketingPage";
+import { PAGES } from "@/marketing/pages";
 import { useAuth } from "@/auth/AuthContext";
 import CookRecipe from "./pages/CookRecipe";
 import Books from "./pages/Books";
@@ -75,6 +77,9 @@ const App = () => (
             <BrowserRouter>
               <Routes>
               <Route path="/auth" element={<Auth />} />
+              {PAGES.slice(1).map((page) => (
+                <Route key={page.path} path={page.path} element={<MarketingPage page={page} />} />
+              ))}
               <Route
                 path="/admin"
                 element={

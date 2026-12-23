@@ -45,7 +45,7 @@ export function Header() {
             <ChefHat className="h-5 w-5 text-primary-foreground" />
           </div>
           <span className="hidden font-display text-xl font-semibold text-foreground md:inline">
-            Minhas Receitas
+            Hub Receitas
           </span>
         </Link>
 
