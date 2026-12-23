@@ -9,8 +9,9 @@
     "rewrites": [
       {
         "source": "**",
-        "destination": "/index.html"
+        "destination": "/app.html"
       }
-    ]
+    ],
+    "trailingSlash": false
   }
 }
