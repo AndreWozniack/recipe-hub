@@ -1,5 +1,6 @@
 {
   "rewrites": [
+    { "source": "/compartilhar/:shareId", "destination": "/api/share?id=:shareId" },
     { "source": "/(.*)", "destination": "/app.html" }
   ]
 }
