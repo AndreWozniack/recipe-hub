@@ -17,6 +17,33 @@
         },
         "recipes": {
           ".write": "auth != null && (root.child('books/' + $bookId + '/members/' + auth.uid + '/role').val() === 'owner' || root.child('books/' + $bookId + '/members/' + auth.uid + '/role').val() === 'editor')"
+        },
+        "shopping": {
+          "$itemId": {
+            ".write": "auth != null && (root.child('books/' + $bookId + '/members/' + auth.uid + '/role').val() === 'owner' || root.child('books/' + $bookId + '/members/' + auth.uid + '/role').val() === 'editor')",
+            ".validate": "newData.hasChildren(['text', 'done', 'uid']) && newData.child('text').val().length <= 200"
+          }
+        },
+        "comments": {
+          "$recipeId": {
+            "$commentId": {
+              ".write": "auth != null && root.child('books/' + $bookId + '/members/' + auth.uid).exists() && ((!data.exists() && newData.child('uid').val() === auth.uid) || (!newData.exists() && (data.child('uid').val() === auth.uid || root.child('books/' + $bookId + '/members/' + auth.uid + '/role').val() === 'owner')))",
+              ".validate": "newData.hasChildren(['text', 'uid', 'name', 'createdAt']) && newData.child('text').val().length <= 1000"
+            }
+          }
+        },
+        "history": {
+          "$recipeId": {
+            "$revisionId": {
+              ".write": "auth != null && (root.child('books/' + $bookId + '/members/' + auth.uid + '/role').val() === 'owner' || root.child('books/' + $bookId + '/members/' + auth.uid + '/role').val() === 'editor') && !data.exists() && newData.child('uid').val() === auth.uid",
+              ".validate": "newData.hasChildren(['data', 'uid', 'savedAt'])"
+            }
+          }
+        },
+        "invites": {
+          "$code": {
+            ".write": "auth != null && root.child('books/' + $bookId + '/members/' + auth.uid + '/role').val() === 'owner'"
+          }
         }
       }
     },

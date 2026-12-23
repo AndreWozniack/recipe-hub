@@ -1,6 +1,9 @@
 import { useEffect, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
-import { ArrowLeft, BookDown, ChefHat, Clock, Loader2, Pencil, Trash2, Users } from "lucide-react";
+import { ArrowLeft, BookDown, ChefHat, Clock, Loader2, Pencil, ShoppingCart, Trash2, Users } from "lucide-react";
+import { RecipeComments } from "@/components/books/RecipeComments";
+import { RecipeHistory } from "@/components/books/RecipeHistory";
+import { addShoppingItems } from "@/data/bookExtras";
 import { Header } from "@/components/layout/Header";
 import { Button } from "@/components/ui/button";
 import { useRecipes } from "@/contexts/RecipeContext";
@@ -17,6 +20,7 @@ const BookRecipeView = () => {
   const [book, setBook] = useState<BookSummary | null>(null);
   const [recipe, setRecipe] = useState<BookRecipe | null | undefined>(undefined);
   const [busy, setBusy] = useState(false);
+  const [version, setVersion] = useState(0);
 
   useEffect(() => {
     Promise.all([getBook(bookId), getBookRecipe(bookId, recipeId)])
@@ -25,7 +29,7 @@ const BookRecipeView = () => {
         setRecipe(r);
       })
       .catch(() => setRecipe(null));
-  }, [bookId, recipeId]);
+  }, [bookId, recipeId, version]);
 
   if (recipe === undefined) {
     return (
@@ -69,6 +73,18 @@ const BookRecipeView = () => {
     }
   };
 
+  const handleShop = async () => {
+    try {
+      await addShoppingItems(
+        bookId,
+        recipe.ingredients.map((i) => [i.quantity, i.unit, i.name].filter(Boolean).join(" ")),
+      );
+      toast.success("Ingredientes na lista do livro");
+    } catch {
+      toast.error("Não foi possível adicionar à lista do livro");
+    }
+  };
+
   const handleRemove = async () => {
     if (!confirm(`Remover "${recipe.title}" do livro "${book.name}"? Isso vale para todos os membros.`)) return;
     setBusy(true);
@@ -100,6 +116,10 @@ const BookRecipeView = () => {
             </Button>
             {canEdit && (
               <>
+                <Button variant="outline" className="gap-2" onClick={() => void handleShop()}>
+                  <ShoppingCart className="h-4 w-4" />
+                  Comprar
+                </Button>
                 <Button variant="outline" className="gap-2" onClick={() => navigate(`/livros/${bookId}/receita/${recipeId}/editar`)}>
                   <Pencil className="h-4 w-4" />
                   Editar
@@ -183,6 +203,16 @@ const BookRecipeView = () => {
             ))}
           </ol>
         </section>
+
+        <RecipeComments bookId={bookId} recipeId={recipeId} isOwner={book.role === "owner"} />
+        {canEdit && (
+          <RecipeHistory
+            key={version}
+            bookId={bookId}
+            recipeId={recipeId}
+            onRestored={() => setVersion((v) => v + 1)}
+          />
+        )}
       </main>
     </div>
   );

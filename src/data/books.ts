@@ -12,6 +12,7 @@ import {
   InviteRole,
 } from "@/types/book";
 import { normalizeRecipe } from "@/lib/recipeData";
+import { saveRevision } from "@/data/bookExtras";
 import {
   INVITE_TTL_MS,
   generateInviteCode,
@@ -179,6 +180,8 @@ export async function createInvite(bookId: string, bookName: string, role: Invit
   try {
     const { code, ...data } = invite;
     await set(ref(db(), `invites/${code}`), { ...data, createdBy: user.uid });
+    // Índice para o dono listar e cancelar; sem ele o convite ainda funciona.
+    await set(bookRef(bookId, `invites/${code}`), { role, expiresAt: invite.expiresAt }).catch(() => undefined);
     return invite;
   } catch (error) {
     throw friendlyError(error, "criar o convite");
@@ -191,10 +194,6 @@ export async function getInvite(code: string): Promise<BookInvite | null> {
   const data = snapshot.val() as Omit<BookInvite, "code">;
   if (data.expiresAt < Date.now()) return null;
   return { code, ...data };
-}
-
-export async function revokeInvite(code: string): Promise<void> {
-  await remove(ref(db(), `invites/${code}`));
 }
 
 export async function joinBook(code: string): Promise<string> {
@@ -270,6 +269,11 @@ export async function addRecipeToBook(bookId: string, recipe: RecipeInput | Reci
 export async function updateBookRecipe(bookId: string, recipeId: string, updates: RecipeInput): Promise<void> {
   try {
     const payload = clean({ ...toBookRecipePayload(updates), updatedAt: new Date().toISOString() });
+    const previous = await getBookRecipe(bookId, recipeId);
+    if (previous) {
+      // Falha no histórico não impede a edição.
+      await saveRevision(bookId, recipeId, clean({ ...toBookRecipePayload(previous) })).catch(() => undefined);
+    }
     // update() preserva createdAt/addedBy; campos removidos precisam ser nulos para sumir.
     const full: Record<string, unknown> = { ...payload };
     for (const key of ["description", "steps", "prepTime", "servings", "difficulty", "imageUrl", "tags"]) {

@@ -1,4 +1,6 @@
-import { useState } from "react";
+import { useCallback, useEffect, useState } from "react";
+import { cancelInvite, getPendingInvites } from "@/data/bookExtras";
+import type { PendingInvite } from "@/types/book";
 import { Check, Copy, Link2, MessageCircle } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
@@ -18,6 +20,24 @@ export function InvitePanel({ bookId, bookName }: { bookId: string; bookName: st
   const [link, setLink] = useState("");
   const [busy, setBusy] = useState(false);
   const [copied, setCopied] = useState(false);
+  const [pending, setPending] = useState<PendingInvite[]>([]);
+
+  const loadPending = useCallback(
+    () => getPendingInvites(bookId).then(setPending).catch(() => setPending([])),
+    [bookId],
+  );
+  useEffect(() => void loadPending(), [loadPending]);
+
+  const handleCancel = async (code: string) => {
+    try {
+      await cancelInvite(bookId, code);
+      if (link.endsWith(code)) setLink("");
+      toast.success("Convite cancelado");
+      await loadPending();
+    } catch {
+      toast.error("Não foi possível cancelar o convite");
+    }
+  };
 
   const handleCreate = async () => {
     setBusy(true);
@@ -25,6 +45,7 @@ export function InvitePanel({ bookId, bookName }: { bookId: string; bookName: st
       const invite = await createInvite(bookId, bookName, role);
       setLink(createInviteLink(invite.code));
       setCopied(false);
+      await loadPending();
     } catch (error) {
       toast.error(error instanceof Error ? error.message : "Erro ao criar convite");
     } finally {
@@ -61,6 +82,22 @@ export function InvitePanel({ bookId, bookName }: { bookId: string; bookName: st
           Gerar link
         </Button>
       </div>
+
+      {pending.length > 0 && (
+        <ul className="divide-y divide-border text-sm">
+          {pending.map((invite) => (
+            <li key={invite.id} className="flex items-center justify-between py-2">
+              <span>
+                Convite de {ROLE_LABELS[invite.role].toLowerCase()}, vale até{" "}
+                {new Date(invite.expiresAt).toLocaleDateString("pt-BR")}
+              </span>
+              <Button variant="ghost" size="sm" onClick={() => void handleCancel(invite.id)}>
+                Cancelar
+              </Button>
+            </li>
+          ))}
+        </ul>
+      )}
 
       {link && (
         <div className="space-y-2">

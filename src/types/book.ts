@@ -27,6 +27,37 @@ export interface BookRecipe extends Recipe {
   addedByName?: string | null;
 }
 
+export interface BookShoppingItem {
+  id: string;
+  text: string;
+  done: boolean;
+  uid: string;
+  name: string;
+}
+
+export interface BookComment {
+  id: string;
+  text: string;
+  uid: string;
+  name: string;
+  createdAt: number;
+}
+
+export interface BookRecipeRevision {
+  id: string;
+  data: Omit<Recipe, "id" | "createdAt">;
+  uid: string;
+  name: string;
+  savedAt: number;
+}
+
+export interface PendingInvite {
+  /** Código do convite */
+  id: string;
+  role: InviteRole;
+  expiresAt: number;
+}
+
 export interface BookInvite {
   code: string;
   bookId: string;

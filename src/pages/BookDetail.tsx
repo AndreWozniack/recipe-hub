@@ -4,6 +4,7 @@ import { ArrowLeft, ChefHat, Clock, Loader2, LogOut, Plus, Search, Trash2, UserM
 import { Header } from "@/components/layout/Header";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { BookShoppingList } from "@/components/books/BookShoppingList";
 import { InvitePanel } from "@/components/books/InvitePanel";
 import { PickRecipesDialog } from "@/components/books/PickRecipesDialog";
 import { useAuth } from "@/auth/AuthContext";
@@ -169,6 +170,8 @@ const BookDetail = () => {
             ))}
           </ul>
         )}
+
+        <BookShoppingList bookId={book.id} canEdit={canEdit} />
 
         {isOwner && <InvitePanel bookId={book.id} bookName={book.name} />}
 

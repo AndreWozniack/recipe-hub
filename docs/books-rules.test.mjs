@@ -56,6 +56,31 @@ await t("editor NÃO renomeia livro", (async () => {
 })());
 await t("userBooks: só o próprio", assertFails(db("eve").ref("userBooks/ana/x").set(true)));
 await t("userBooks: próprio ok", assertSucceeds(db("ana").ref("userBooks/ana/x").set(true)));
+// lista, comentários, histórico e convites
+await owner.ref(`invites/f1`).set({ bookId: B, bookName: "x", role: "viewer", expiresAt: Date.now() + 1e6, createdBy: "owner" });
+await db("vera").ref(`books/${B}/members/vera`).set({ role: "viewer", joinedAt: "x", inviteCode: "f1" });
+const item = { text: "arroz", done: false, uid: "ana", name: "Ana" };
+await t("editor adiciona item na lista", assertSucceeds(db("ana").ref(`books/${B}/shopping/i1`).set(item)));
+await t("editor marca item", assertSucceeds(db("ana").ref(`books/${B}/shopping/i1/done`).set(true)));
+await t("leitor NÃO mexe na lista", assertFails(db("vera").ref(`books/${B}/shopping/i1/done`).set(false)));
+await t("estranho NÃO escreve na lista", assertFails(db("eve").ref(`books/${B}/shopping/i2`).set(item)));
+const note = (uid) => ({ text: "oi", uid, name: uid, createdAt: 1 });
+await t("leitor comenta", assertSucceeds(db("vera").ref(`books/${B}/comments/r1/c1`).set(note("vera"))));
+await t("ninguém comenta em nome de outro", assertFails(db("vera").ref(`books/${B}/comments/r1/c2`).set(note("ana"))));
+await t("editor NÃO apaga comentário alheio", assertFails(db("ana").ref(`books/${B}/comments/r1/c1`).remove()));
+await t("dono NÃO edita comentário alheio", assertFails(owner.ref(`books/${B}/comments/r1/c1/text`).set("x")));
+await t("dono apaga comentário", assertSucceeds(owner.ref(`books/${B}/comments/r1/c1`).remove()));
+await t("estranho NÃO comenta", assertFails(db("eve").ref(`books/${B}/comments/r1/c3`).set(note("eve"))));
+const revision = { data: { title: "Bolo" }, uid: "ana", name: "Ana", savedAt: 1 };
+await t("editor grava histórico", assertSucceeds(db("ana").ref(`books/${B}/history/r1/h1`).set(revision)));
+await t("histórico não é reescrito", assertFails(db("ana").ref(`books/${B}/history/r1/h1`).set(revision)));
+await t("editor NÃO apaga histórico", assertFails(db("ana").ref(`books/${B}/history/r1/h1`).remove()));
+await t("leitor NÃO grava histórico", assertFails(db("vera").ref(`books/${B}/history/r1/h2`).set({ ...revision, uid: "vera" })));
+await t("dono indexa convite", assertSucceeds(owner.ref(`books/${B}/invites/f1`).set({ role: "viewer", expiresAt: 1 })));
+await t("editor NÃO mexe nos convites", assertFails(db("ana").ref(`books/${B}/invites/f1`).remove()));
+await t("dono cancela convite", assertSucceeds(owner.ref(`invites/f1`).remove()));
+await t("convite cancelado não vale", assertFails(db("zed").ref(`books/${B}/members/zed`).set({ role: "viewer", joinedAt: "x", inviteCode: "f1" })));
+
 await t("dono exclui livro", assertSucceeds(owner.ref(`books/${B}`).remove()));
 await t("entrar em livro excluído via convite antigo falha", assertFails(db("zed").ref(`books/${B}/members/zed`).set({ role: "viewer", joinedAt: "x", inviteCode: "v1" })));
 console.log(`\n${pass} ok, ${fail} falhas`);
