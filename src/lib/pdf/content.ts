@@ -9,6 +9,9 @@ export interface PdfRecipe {
   image?: string;
   ingredients: string[];
   steps: string[];
+  /** Divisão de cada item, alinhada às listas acima. */
+  ingredientSections: string[];
+  stepSections: string[];
   notes?: string;
   tags: string[];
 }
@@ -38,16 +41,23 @@ export function toPdfRecipe(recipe: Recipe, options: PdfOptions, image?: string)
   ];
   const steps = recipe.steps?.length ? recipe.steps : (recipe.instructions ?? "").split("\n");
 
+  const ingredientRows = (recipe.ingredients ?? [])
+    .map((i) => ({ text: pdfText([i.quantity, i.unit, i.name].filter(Boolean).join(" ")), section: pdfText(i.section) }))
+    .filter((row) => row.text);
+  const stepRows = steps
+    .map((step, index) => ({ text: pdfText(step), section: pdfText(recipe.stepSections?.[index]) }))
+    .filter((row) => row.text);
+
   return {
     id: recipe.id,
     title: pdfText(recipe.title) || "Sem título",
     description: pdfText(recipe.description) || undefined,
     meta: pdfText(meta.filter(Boolean).join("  •  ")).replace(/ • /g, "  •  "),
     image: options.photo ? image : undefined,
-    ingredients: (recipe.ingredients ?? [])
-      .map((i) => pdfText([i.quantity, i.unit, i.name].filter(Boolean).join(" ")))
-      .filter(Boolean),
-    steps: steps.map(pdfText).filter(Boolean),
+    ingredients: ingredientRows.map((row) => row.text),
+    ingredientSections: ingredientRows.map((row) => row.section),
+    steps: stepRows.map((row) => row.text),
+    stepSections: stepRows.map((row) => row.section),
     notes: (options.notes && pdfText(recipe.notes)) || undefined,
     tags: options.notes ? (recipe.tags ?? []).map(pdfText).filter(Boolean) : [],
   };

@@ -1,17 +1,19 @@
 import { aiHeaders } from "@/lib/aiAuth";
+import { aiError } from "@/lib/aiError";
 import type { PhotoPayload } from "@/lib/photo";
 import { Category, Difficulty, Ingredient } from "@/types/recipe";
 
 // Variável global definida pelo Vite em tempo de build
 declare const __API_ENDPOINT__: string;
 
-const REQUEST_TIMEOUT_MS = 45000;
+const REQUEST_TIMEOUT_MS = 90000;
 
 export interface AIRecipeResponse {
   title: string;
   description?: string;
   ingredients: Ingredient[];
   steps: string[];
+  stepSections?: string[];
   prepTime?: number;
   servings?: number;
   difficulty?: Difficulty;
@@ -27,6 +29,7 @@ export interface AIRecipeResponse {
  */
 export async function parseRecipeWithAI(
   recipeText: string,
+  fresh?: boolean,
 ): Promise<AIRecipeResponse> {
   if (!recipeText || recipeText.trim().length < 50) {
     throw new Error("Texto da receita deve ter pelo menos 50 caracteres");
@@ -45,14 +48,14 @@ export async function parseRecipeWithAI(
       signal: controller.signal,
       body: JSON.stringify({
         recipeText: recipeText.trim(),
+        fresh,
       }),
     });
 
     window.clearTimeout(timeoutId);
 
     if (!response.ok) {
-      const errorMessage = await extractErrorMessage(response);
-      throw new Error(errorMessage);
+      throw await aiError(response, `Erro ao processar receita (${response.status})`);
     }
 
     const parsedRecipe = (await response.json()) as AIRecipeResponse;
@@ -79,20 +82,7 @@ export async function parseRecipeWithAI(
   }
 }
 
-async function extractErrorMessage(response: Response): Promise<string> {
-  try {
-    const data = (await response.json()) as { error?: string; message?: string };
-    return (
-      data.error ||
-      data.message ||
-      `Erro ao processar receita (${response.status})`
-    );
-  } catch {
-    return `Erro ao processar receita (${response.status})`;
-  }
-}
-
-export async function parseRecipeFromUrl(url: string): Promise<AIRecipeResponse> {
+export async function parseRecipeFromUrl(url: string, fresh?: boolean): Promise<AIRecipeResponse> {
   const urlEndpoint = __API_ENDPOINT__.replace("/parseRecipe", "/parseRecipeFromUrl");
 
   const controller = new AbortController();
@@ -103,14 +93,13 @@ export async function parseRecipeFromUrl(url: string): Promise<AIRecipeResponse>
       method: "POST",
       headers: await aiHeaders(),
       signal: controller.signal,
-      body: JSON.stringify({ url }),
+      body: JSON.stringify({ url, fresh }),
     });
 
     window.clearTimeout(timeoutId);
 
     if (!response.ok) {
-      const errorMessage = await extractErrorMessage(response);
-      throw new Error(errorMessage);
+      throw await aiError(response, `Erro ao processar receita (${response.status})`);
     }
 
     return normalizeAIResponse((await response.json()) as AIRecipeResponse);
@@ -129,7 +118,7 @@ export async function parseRecipeFromUrl(url: string): Promise<AIRecipeResponse>
   }
 }
 
-export async function parseRecipeFromPhoto(photo: PhotoPayload): Promise<AIRecipeResponse> {
+export async function parseRecipeFromPhoto(photo: PhotoPayload, fresh?: boolean): Promise<AIRecipeResponse> {
   const endpoint = __API_ENDPOINT__.replace("/parseRecipe", "/parseRecipeFromImage");
 
   const controller = new AbortController();
@@ -140,11 +129,11 @@ export async function parseRecipeFromPhoto(photo: PhotoPayload): Promise<AIRecip
       method: "POST",
       headers: await aiHeaders(),
       signal: controller.signal,
-      body: JSON.stringify(photo),
+      body: JSON.stringify({ ...photo, fresh }),
     });
 
     if (!response.ok) {
-      throw new Error(await extractErrorMessage(response));
+      throw await aiError(response, `Erro ao processar receita (${response.status})`);
     }
 
     return normalizeAIResponse((await response.json()) as AIRecipeResponse);
@@ -181,8 +170,7 @@ export async function convertTextToSteps(text: string): Promise<string[]> {
     window.clearTimeout(timeoutId);
 
     if (!response.ok) {
-      const errorMessage = await extractErrorMessage(response);
-      throw new Error(errorMessage);
+      throw await aiError(response, `Erro ao processar receita (${response.status})`);
     }
 
     const data = (await response.json()) as { steps: string[] };
@@ -212,6 +200,7 @@ export function normalizeAIResponse(
       name: ing.name || "",
       quantity: ing.quantity || "",
       unit: ing.unit || "",
+      ...(ing.section && { section: ing.section }),
     }),
   );
 
@@ -254,6 +243,9 @@ export function normalizeAIResponse(
     description: response.description,
     ingredients,
     steps: Array.isArray(response.steps) ? response.steps.filter((s) => s?.trim()) : [],
+    ...(response.stepSections?.length && {
+      stepSections: response.steps.flatMap((s, i) => (s?.trim() ? [response.stepSections?.[i] ?? ""] : [])),
+    }),
     prepTime: response.prepTime,
     servings: response.servings,
     difficulty,

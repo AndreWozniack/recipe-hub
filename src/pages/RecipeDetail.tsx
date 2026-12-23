@@ -1,3 +1,4 @@
+import { Sectioned } from "@/components/recipes/Sectioned";
 import { useEffect, useState } from "react";
 import { RecipeImage } from "@/components/recipes/RecipeImage";
 import { useParams, useNavigate } from "react-router-dom";
@@ -280,21 +281,18 @@ export default function RecipeDetail() {
               <h2 className="mb-4 font-display text-xl font-semibold text-foreground">
                 Ingredientes
               </h2>
-              <ul className="space-y-2">
-                {ingredients.map((ingredient) => (
-                  <li
-                    key={ingredient.id}
-                    className="flex items-center gap-2 text-foreground"
-                  >
-                    <span className="h-2 w-2 rounded-full bg-primary" />
+              <Sectioned items={ingredients} sectionOf={(i) => i.section} className="space-y-2">
+                {(ingredient) => (
+                  <li key={ingredient.id} className="flex items-center gap-2 text-foreground">
+                    <span className="h-2 w-2 shrink-0 rounded-full bg-primary" />
                     <span>
                       {ingredient.quantity && <strong>{ingredient.quantity}</strong>}{" "}
                       {ingredient.unit && <span>{ingredient.unit}</span>}{" "}
                       {ingredient.name}
                     </span>
                   </li>
-                ))}
-              </ul>
+                )}
+              </Sectioned>
             </div>
 
             <div className="rounded-2xl bg-card p-6 shadow-card">
@@ -302,16 +300,16 @@ export default function RecipeDetail() {
                 Modo de Preparo
               </h2>
               {recipe.steps?.length ? (
-                <ol className="space-y-4">
-                  {recipe.steps.map((step, index) => (
+                <Sectioned items={recipe.steps} sectionOf={(_, i) => recipe.stepSections?.[i]} as="ol" className="space-y-4">
+                  {(step, index) => (
                     <li key={index} className="flex gap-3">
                       <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-primary/10 text-primary text-sm font-semibold">
                         {index + 1}
                       </span>
-                      <p className="leading-relaxed text-foreground pt-0.5">{step}</p>
+                      <p className="whitespace-pre-line leading-relaxed text-foreground pt-0.5">{step}</p>
                     </li>
-                  ))}
-                </ol>
+                  )}
+                </Sectioned>
               ) : (
                 <div className="whitespace-pre-line leading-relaxed text-foreground">
                   {recipe.instructions}

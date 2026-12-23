@@ -566,6 +566,7 @@ export class FirebaseRepository implements IRecipeRepository {
         ingredients: recipe.ingredients,
         instructions: recipe.instructions,
         steps: recipe.steps,
+        stepSections: recipe.stepSections,
         categories: recipe.categories,
         prepTime: recipe.prepTime,
         servings: recipe.servings,

@@ -1,4 +1,6 @@
+import { aiError } from "@/lib/aiError";
 import { aiHeaders } from "@/lib/aiAuth";
+import { groupBySection } from "@/lib/sections";
 import { CookMode, CookModeStep, Recipe } from "@/types/recipe";
 
 declare const __COOK_MODE_API_ENDPOINT__: string;
@@ -15,7 +17,12 @@ export async function generateStructuredCookMode(
         description: recipe.description,
         ingredients: recipe.ingredients,
         instructions: recipe.steps?.length
-          ? recipe.steps.map((s, i) => `${i + 1}. ${s}`).join("\n")
+          ? groupBySection(recipe.steps, (_, i) => recipe.stepSections?.[i])
+              .flatMap((group) => [
+                ...(group.section ? [`## ${group.section}`] : []),
+                ...group.items.map(({ item, index }) => `${index + 1}. ${item}`),
+              ])
+              .join("\n")
           : recipe.instructions,
         prepTime: recipe.prepTime,
         servings: recipe.servings,
@@ -25,13 +32,7 @@ export async function generateStructuredCookMode(
   });
 
   if (!response.ok) {
-    const payload = (await response.json().catch(() => ({}))) as {
-      error?: string;
-      message?: string;
-    };
-    throw new Error(
-      payload.message || payload.error || "Erro ao gerar modo de preparo",
-    );
+    throw await aiError(response, "Erro ao gerar modo de preparo");
   }
 
   const parsed = (await response.json()) as CookMode;

@@ -1,6 +1,7 @@
 import { Document, Image, Link, Page, StyleSheet, Text, View, pdf } from "@react-pdf/renderer";
 import { PdfRecipe } from "@/lib/pdf/content";
 import { PdfOptions } from "@/lib/pdf/options";
+import { groupBySection } from "@/lib/sections";
 
 const ACCENT = "#c2551f";
 const INK = "#2b2420";
@@ -20,6 +21,7 @@ const styles = StyleSheet.create({
   meta: { color: ACCENT, marginTop: 8 },
   photo: { width: "100%", height: 220, objectFit: "cover", borderRadius: 6, marginTop: 14 },
   section: { fontFamily: "Times-Bold", fontSize: 16, color: ACCENT, marginTop: 20, marginBottom: 8, borderBottomWidth: 1, borderBottomColor: ACCENT, paddingBottom: 3 },
+  division: { fontFamily: "Times-Bold", marginTop: 6, marginBottom: 4 },
   ingredients: { flexDirection: "row", flexWrap: "wrap" },
   ingredient: { width: "50%", flexDirection: "row", paddingVertical: 2, paddingRight: 10 },
   bullet: { width: 12, color: ACCENT },
@@ -52,6 +54,8 @@ function RecipeBookDocument({ recipes, title, options, pages, onPage }: Props) {
   const withCover = options.cover && recipes.length > 1;
   const fontSize = options.largeText ? 13 : 11;
   const page = [styles.page, { fontSize }];
+  // O react-pdf calcula a entrelinha com o tamanho do próprio texto, não o herdado.
+  const body = [styles.grow, { fontSize }];
 
   return (
     <Document title={title}>
@@ -92,33 +96,54 @@ function RecipeBookDocument({ recipes, title, options, pages, onPage }: Props) {
           {recipe.ingredients.length > 0 && (
             <View>
               <Text style={styles.section} minPresenceAhead={40}>Ingredientes</Text>
-              <View style={styles.ingredients}>
-                {recipe.ingredients.map((ingredient, i) => (
-                  <View key={i} style={styles.ingredient} wrap={false}>
+              {groupBySection(recipe.ingredients, (_, i) => recipe.ingredientSections[i]).map((group) => {
+                const cells = group.items.map(({ item, index }) => (
+                  <View key={index} style={styles.ingredient} wrap={false}>
                     <Text style={styles.bullet}>•</Text>
-                    <Text style={styles.grow}>{ingredient}</Text>
+                    <Text style={body}>{item}</Text>
                   </View>
-                ))}
-              </View>
+                ));
+                return (
+                  <View key={group.items[0].index}>
+                    {/* O nome da divisão não pode ficar sozinho no fim da página. */}
+                    <View wrap={false}>
+                      {group.section !== "" && <Text style={styles.division}>{group.section}</Text>}
+                      <View style={styles.ingredients}>{cells.slice(0, 2)}</View>
+                    </View>
+                    <View style={styles.ingredients}>{cells.slice(2)}</View>
+                  </View>
+                );
+              })}
             </View>
           )}
 
           {recipe.steps.length > 0 && (
             <View>
               <Text style={styles.section} minPresenceAhead={60}>Modo de preparo</Text>
-              {recipe.steps.map((step, i) => (
-                <View key={i} style={styles.step} wrap={false}>
-                  <Text style={styles.stepNumber}>{i + 1}.</Text>
-                  <Text style={styles.grow}>{step}</Text>
-                </View>
-              ))}
+              {groupBySection(recipe.steps, (_, i) => recipe.stepSections[i]).map((group) => {
+                const rows = group.items.map(({ item, index }) => (
+                  <View key={index} style={styles.step} wrap={false}>
+                    <Text style={styles.stepNumber}>{index + 1}.</Text>
+                    <Text style={body}>{item}</Text>
+                  </View>
+                ));
+                return (
+                  <View key={group.items[0].index}>
+                    <View wrap={false}>
+                      {group.section !== "" && <Text style={styles.division}>{group.section}</Text>}
+                      {rows[0]}
+                    </View>
+                    {rows.slice(1)}
+                  </View>
+                );
+              })}
             </View>
           )}
 
           {recipe.notes && (
             <View>
               <Text style={styles.section} minPresenceAhead={40}>Minhas notas</Text>
-              <Text style={styles.grow}>{recipe.notes}</Text>
+              <Text style={body}>{recipe.notes}</Text>
             </View>
           )}
           {recipe.tags.length > 0 && <Text style={styles.meta}>{recipe.tags.join("  •  ")}</Text>}

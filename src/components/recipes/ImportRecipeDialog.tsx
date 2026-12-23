@@ -17,7 +17,10 @@ import { Textarea } from "@/components/ui/textarea";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { parseRecipeWithAI, parseRecipeFromUrl, parseRecipeFromPhoto, AIRecipeResponse } from "@/lib/recipeAI";
+import { QuotaError } from "@/lib/aiError";
 import { toast } from "sonner";
+import { useAuth } from "@/auth/AuthContext";
+import { addRecentImport, listRecentImports } from "@/lib/recentImports";
 
 interface ImportRecipeDialogProps {
   onRecipeImported?: (recipeData: AIRecipeResponse) => void;
@@ -38,7 +41,15 @@ export function ImportRecipeDialog({ onRecipeImported, onQuickSave, shared }: Im
   const [loading, setLoading] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
+  const [fresh, setFresh] = useState(false);
   const navigate = useNavigate();
+  const { user } = useAuth();
+  const recent = open && onRecipeImported ? listRecentImports(user?.id) : [];
+
+  const reuse = (recipe: AIRecipeResponse) => {
+    setOpen(false);
+    onRecipeImported?.(recipe);
+  };
 
   const handleImport = async (quickSave = false) => {
     // Link de receita do próprio app: abre direto, sem passar pela IA.
@@ -61,20 +72,23 @@ export function ImportRecipeDialog({ onRecipeImported, onQuickSave, shared }: Im
           toast.error("Cole a URL da receita");
           return;
         }
-        parsedRecipe = await parseRecipeFromUrl(recipeUrl.trim());
+        parsedRecipe = await parseRecipeFromUrl(recipeUrl.trim(), fresh || undefined);
       } else if (mode === "photo") {
         if (!photo) {
           toast.error("Escolha uma foto");
           return;
         }
-        parsedRecipe = await parseRecipeFromPhoto(await preparePhoto(photo));
+        parsedRecipe = await parseRecipeFromPhoto(await preparePhoto(photo), fresh || undefined);
       } else {
         if (!recipeText.trim()) {
           toast.error("Cole o texto da receita");
           return;
         }
-        parsedRecipe = await parseRecipeWithAI(recipeText);
+        parsedRecipe = await parseRecipeWithAI(recipeText, fresh || undefined);
       }
+
+      // Guarda antes de salvar ou revisar: a cota já foi gasta.
+      addRecentImport(user?.id, parsedRecipe);
 
       if (quickSave && onQuickSave) {
         await onQuickSave(parsedRecipe);
@@ -85,12 +99,18 @@ export function ImportRecipeDialog({ onRecipeImported, onQuickSave, shared }: Im
       setRecipeText("");
       setRecipeUrl("");
       setPhoto(null);
+      setFresh(false);
       setOpen(false);
     } catch (error) {
       const message =
         error instanceof Error ? error.message : "Erro ao importar receita. Tente novamente.";
       setErrorMessage(message);
-      toast.error(message);
+      toast.error(
+        message,
+        error instanceof QuotaError
+          ? { action: { label: "Ver plano", onClick: () => navigate("/perfil") } }
+          : undefined,
+      );
     } finally {
       toast.dismiss(toastId);
       setLoading(false);
@@ -221,6 +241,37 @@ export function ImportRecipeDialog({ onRecipeImported, onQuickSave, shared }: Im
           {errorMessage && (
             <div className="rounded-lg border border-destructive/20 bg-destructive/5 p-3 text-sm text-destructive">
               {errorMessage}
+            </div>
+          )}
+
+          <label className="flex items-start gap-2 text-xs text-muted-foreground">
+            <input
+              type="checkbox"
+              className="mt-0.5"
+              checked={fresh}
+              disabled={loading}
+              onChange={(e) => setFresh(e.target.checked)}
+            />
+            <span>Gerar de novo. Sem marcar, um conteúdo já importado volta na hora e não gasta sua cota.</span>
+          </label>
+
+          {recent.length > 0 && !loading && (
+            <div className="space-y-1">
+              <p className="text-sm font-medium">Importações recentes</p>
+              <p className="text-xs text-muted-foreground">Abrir de novo não gasta sua cota de IA.</p>
+              <ul className="max-h-32 overflow-y-auto">
+                {recent.map((item) => (
+                  <li key={item.at}>
+                    <button
+                      type="button"
+                      className="w-full truncate rounded-md px-2 py-1.5 text-left text-sm hover:bg-secondary"
+                      onClick={() => reuse(item.recipe)}
+                    >
+                      {item.recipe.title || "Receita sem título"}
+                    </button>
+                  </li>
+                ))}
+              </ul>
             </div>
           )}
 
