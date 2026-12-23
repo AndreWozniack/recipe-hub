@@ -1,4 +1,5 @@
 import { Recipe, Ingredient, RecipeFolder } from "@/types/recipe";
+import type { MealPlan } from "@/lib/mealPlan";
 
 // Base repository interface for CRUD operations
 export interface IRecipeRepository {
@@ -20,11 +21,40 @@ export interface IRecipeRepository {
   addToShoppingList(recipeId: string, recipeName: string): Promise<void>;
   removeFromShoppingList(recipeId: string): Promise<void>;
   clearShoppingList(): Promise<void>;
+
+  // Itens avulsos da lista de compras (não vinculados a receitas)
+  getExtraItems(): Promise<ExtraShoppingItem[]>;
+  addExtraItem(text: string): Promise<ExtraShoppingItem>;
+  removeExtraItem(id: string): Promise<void>;
+
+  /** Define (substitui) quantas vezes cada receita entra na lista de compras */
+  setShoppingRecipes(entries: ShoppingListItem[]): Promise<void>;
+
+  // Plano da semana
+  getMealPlan(): Promise<MealPlan>;
+  setMeal(key: string, recipeId: string | null): Promise<void>;
+
+  // Despensa: o que sempre se tem em casa
+  getPantry(): Promise<PantryItem[]>;
+  addPantryItem(name: string): Promise<PantryItem>;
+  removePantryItem(id: string): Promise<void>;
+}
+
+export interface PantryItem {
+  id: string;
+  name: string;
+}
+
+export interface ExtraShoppingItem {
+  id: string;
+  text: string;
 }
 
 export interface ShoppingListItem {
   recipeId: string;
   recipeName: string;
+  /** Vezes que a receita será feita; ausente = 1 */
+  times?: number;
 }
 
 // Database provider types

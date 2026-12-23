@@ -1,8 +1,10 @@
 import React, { createContext, useContext } from "react";
 import { Recipe, Ingredient, RecipeFolder } from "@/types/recipe";
 import { useRepository } from "@/hooks/useRepository";
-import { ShoppingListItem } from "@/data/repositories";
+import { ExtraShoppingItem, ShoppingListItem } from "@/data/repositories";
 import { useAuth } from "@/auth/AuthContext";
+import type { PantryItem } from "@/data/repositories/types";
+import type { MealPlan } from "@/lib/mealPlan";
 
 interface RecipeContextType {
   recipes: Recipe[];
@@ -26,15 +28,24 @@ interface RecipeContextType {
   addToShoppingList: (recipeId: string, recipeName: string) => Promise<void>;
   removeFromShoppingList: (recipeId: string) => Promise<void>;
   clearShoppingList: () => Promise<void>;
+  extraItems: ExtraShoppingItem[];
+  addExtraItem: (text: string) => Promise<void>;
+  removeExtraItem: (id: string) => Promise<void>;
   getShoppingListIngredients: () => Ingredient[];
+  setShoppingRecipes: (entries: ShoppingListItem[]) => Promise<void>;
+  mealPlan: MealPlan;
+  setMeal: (key: string, recipeId: string | null) => Promise<void>;
+  pantry: PantryItem[];
+  addPantryItem: (name: string) => Promise<void>;
+  removePantryItem: (id: string) => Promise<void>;
   refresh: () => Promise<void>;
 }
 
 const RecipeContext = createContext<RecipeContextType | undefined>(undefined);
 
 export function RecipeProvider({ children }: { children: React.ReactNode }) {
-  const { isAuthenticated, loading: authLoading } = useAuth();
-  const repository = useRepository({ enabled: isAuthenticated });
+  const { user, isAuthenticated, loading: authLoading } = useAuth();
+  const repository = useRepository({ enabled: isAuthenticated, userId: user?.id });
 
   return (
     <RecipeContext.Provider

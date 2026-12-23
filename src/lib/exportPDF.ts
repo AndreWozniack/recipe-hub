@@ -1,27 +1,62 @@
-// src/lib/exportPDF.ts
-import { Recipe } from "@/types/recipe";
+import { CATEGORIES, DIFFICULTY_LABELS, Recipe } from "@/types/recipe";
 
-export function exportRecipeToPDF(recipe: Recipe) {
-  const categoryLabels = (recipe.categories ?? [])
-    .map((catId) => {
-      const categories = [
-        { id: "breakfast", label: "Café da Manhã", icon: "🌅" },
-        { id: "lunch", label: "Almoço", icon: "🍽️" },
-        { id: "dinner", label: "Jantar", icon: "🌙" },
-        { id: "dessert", label: "Sobremesa", icon: "🍰" },
-        { id: "snack", label: "Lanche", icon: "🥪" },
-        { id: "beverage", label: "Bebida", icon: "🥤" },
-      ];
-      return categories.find((c) => c.id === catId)?.label || "";
-    })
+// Título e passos podem vir de sites e links de terceiros: nunca entram como HTML.
+const escapeHtml = (value: unknown) =>
+  String(value ?? "").replace(
+    /[&<>"']/g,
+    (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!,
+  );
+
+function recipeHtml(recipe: Recipe) {
+  const categories = (recipe.categories ?? [])
+    .map((id) => CATEGORIES.find((category) => category.id === id)?.label)
     .filter(Boolean);
+  const instructions = recipe.steps?.length
+    ? recipe.steps.map((step, i) => `${i + 1}. ${step}`).join("\n")
+    : recipe.instructions;
 
-  const htmlContent = `
+  return `
+    <article>
+      <div class="header">
+        <h1>${escapeHtml(recipe.title)}</h1>
+        ${recipe.description ? `<p class="description">${escapeHtml(recipe.description)}</p>` : ""}
+        <div class="categories">
+          ${categories.map((label) => `<span class="category-badge">${label}</span>`).join("")}
+        </div>
+      </div>
+
+      <div class="meta-info">
+        ${recipe.prepTime ? `<div class="meta-item">⏱️ Tempo: ${escapeHtml(recipe.prepTime)} min</div>` : ""}
+        ${recipe.servings ? `<div class="meta-item">👥 Porções: ${escapeHtml(recipe.servings)}</div>` : ""}
+        ${recipe.difficulty ? `<div class="meta-item">📊 Dificuldade: ${escapeHtml(DIFFICULTY_LABELS[recipe.difficulty])}</div>` : ""}
+      </div>
+
+      <h2>📋 Ingredientes</h2>
+      <ul class="ingredients-list">
+        ${(recipe.ingredients ?? [])
+          .map(
+            (ing) =>
+              `<li><span class="ingredient-name">${escapeHtml(ing.name)}</span> ${
+                ing.quantity
+                  ? `<span class="ingredient-qty">(${escapeHtml(`${ing.quantity} ${ing.unit || ""}`.trim())})</span>`
+                  : ""
+              }</li>`,
+          )
+          .join("")}
+      </ul>
+
+      <h2>👨‍🍳 Modo de Preparo</h2>
+      <div class="instructions">${escapeHtml(instructions)}</div>
+    </article>`;
+}
+
+export function buildRecipesHtml(recipes: Recipe[], title: string) {
+  return `
     <!DOCTYPE html>
     <html>
       <head>
         <meta charset="UTF-8">
-        <title>${recipe.title}</title>
+        <title>${escapeHtml(title)}</title>
         <style>
           body {
             font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
@@ -113,6 +148,9 @@ export function exportRecipeToPDF(recipe: Recipe) {
             font-size: 12px;
             color: #999;
           }
+          article + article {
+            break-before: page;
+          }
           @media print {
             body {
               padding: 0;
@@ -121,48 +159,28 @@ export function exportRecipeToPDF(recipe: Recipe) {
         </style>
       </head>
       <body>
-        <div class="header">
-          <h1>${recipe.title}</h1>
-          ${recipe.description ? `<p class="description">${recipe.description}</p>` : ""}
-          <div class="categories">
-            ${categoryLabels.map((cat) => `<span class="category-badge">${cat}</span>`).join("")}
-          </div>
-        </div>
-
-        <div class="meta-info">
-          ${recipe.prepTime ? `<div class="meta-item">⏱️ Tempo: ${recipe.prepTime} min</div>` : ""}
-          ${recipe.servings ? `<div class="meta-item">👥 Porções: ${recipe.servings}</div>` : ""}
-          ${recipe.difficulty ? `<div class="meta-item">📊 Dificuldade: ${recipe.difficulty}</div>` : ""}
-        </div>
-
-        <h2>📋 Ingredientes</h2>
-        <ul class="ingredients-list">
-          ${(recipe.ingredients ?? [])
-            .map(
-              (ing) =>
-                `<li><span class="ingredient-name">${ing.name}</span> ${
-                  ing.quantity
-                    ? `<span class="ingredient-qty">(${ing.quantity} ${ing.unit || ""})</span>`
-                    : ""
-                }</li>`,
-            )
-            .join("")}
-        </ul>
-
-        <h2>👨‍🍳 Modo de Preparo</h2>
-        <div class="instructions">${recipe.instructions}</div>
-
+        ${recipes.map(recipeHtml).join("")}
         <div class="footer">
           <p>Gerado em ${new Date().toLocaleDateString("pt-BR")} - Recipe Hub</p>
         </div>
       </body>
     </html>
   `;
+}
 
+function print(html: string) {
   const printWindow = window.open("", "", "height=800,width=800");
   if (printWindow) {
-    printWindow.document.write(htmlContent);
+    printWindow.document.write(html);
     printWindow.document.close();
     printWindow.print();
   }
+}
+
+export function exportRecipeToPDF(recipe: Recipe) {
+  print(buildRecipesHtml([recipe], recipe.title));
+}
+
+export function exportAllRecipesToPDF(recipes: Recipe[]) {
+  print(buildRecipesHtml(recipes, "Meu livro de receitas"));
 }

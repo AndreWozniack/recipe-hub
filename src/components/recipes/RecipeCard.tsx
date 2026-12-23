@@ -1,4 +1,5 @@
 import type { DragEvent } from "react";
+import { RecipeImage } from "@/components/recipes/RecipeImage";
 import { useNavigate } from "react-router-dom";
 import { motion } from "framer-motion";
 import {
@@ -80,6 +81,14 @@ export function RecipeCard({ recipe, index, folder }: RecipeCardProps) {
         <div className="absolute inset-0 flex items-center justify-center">
           <ChefHat className="h-16 w-16 text-primary/30" />
         </div>
+        {recipe.imageUrl && (
+          <RecipeImage
+            src={recipe.imageUrl}
+            alt={recipe.title}
+            loading="lazy"
+            className="absolute inset-0 h-full w-full object-cover"
+          />
+        )}
 
         {/* Favorite button */}
         <button
@@ -166,6 +175,16 @@ export function RecipeCard({ recipe, index, folder }: RecipeCardProps) {
             </span>
           )}
         </div>
+
+        {!!recipe.tags?.length && (
+          <div className="mt-2 flex flex-wrap gap-1">
+            {recipe.tags.map((tag) => (
+              <span key={tag} className="text-xs text-primary">
+                #{tag}
+              </span>
+            ))}
+          </div>
+        )}
 
         {/* Actions */}
         <div className="mt-4">

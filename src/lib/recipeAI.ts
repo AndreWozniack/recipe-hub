@@ -1,3 +1,5 @@
+import { aiHeaders } from "@/lib/aiAuth";
+import type { PhotoPayload } from "@/lib/photo";
 import { Category, Difficulty, Ingredient } from "@/types/recipe";
 
 // Variável global definida pelo Vite em tempo de build
@@ -14,6 +16,8 @@ export interface AIRecipeResponse {
   servings?: number;
   difficulty?: Difficulty;
   categories: Category[];
+  imageUrl?: string;
+  sourceUrl?: string;
 }
 
 /**
@@ -37,9 +41,7 @@ export async function parseRecipeWithAI(
 
     const response = await fetch(__API_ENDPOINT__, {
       method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-      },
+      headers: await aiHeaders(),
       signal: controller.signal,
       body: JSON.stringify({
         recipeText: recipeText.trim(),
@@ -99,7 +101,7 @@ export async function parseRecipeFromUrl(url: string): Promise<AIRecipeResponse>
   try {
     const response = await fetch(urlEndpoint, {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
+      headers: await aiHeaders(),
       signal: controller.signal,
       body: JSON.stringify({ url }),
     });
@@ -127,6 +129,41 @@ export async function parseRecipeFromUrl(url: string): Promise<AIRecipeResponse>
   }
 }
 
+export async function parseRecipeFromPhoto(photo: PhotoPayload): Promise<AIRecipeResponse> {
+  const endpoint = __API_ENDPOINT__.replace("/parseRecipe", "/parseRecipeFromImage");
+
+  const controller = new AbortController();
+  const timeoutId = window.setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
+
+  try {
+    const response = await fetch(endpoint, {
+      method: "POST",
+      headers: await aiHeaders(),
+      signal: controller.signal,
+      body: JSON.stringify(photo),
+    });
+
+    if (!response.ok) {
+      throw new Error(await extractErrorMessage(response));
+    }
+
+    return normalizeAIResponse((await response.json()) as AIRecipeResponse);
+  } catch (error) {
+    if (error instanceof Error) {
+      if (error.name === "AbortError") {
+        throw new Error("A IA demorou demais para responder. Tente novamente.");
+      }
+      if (error.message.includes("Failed to fetch")) {
+        throw new Error("Não foi possível conectar ao serviço. Verifique sua conexão.");
+      }
+      throw error;
+    }
+    throw new Error("Erro desconhecido ao ler a foto");
+  } finally {
+    window.clearTimeout(timeoutId);
+  }
+}
+
 export async function convertTextToSteps(text: string): Promise<string[]> {
   const endpoint = __API_ENDPOINT__.replace("/parseRecipe", "/convertToSteps");
 
@@ -136,7 +173,7 @@ export async function convertTextToSteps(text: string): Promise<string[]> {
   try {
     const response = await fetch(endpoint, {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
+      headers: await aiHeaders(),
       signal: controller.signal,
       body: JSON.stringify({ text }),
     });
@@ -221,5 +258,7 @@ export function normalizeAIResponse(
     servings: response.servings,
     difficulty,
     categories,
+    imageUrl: typeof response.imageUrl === "string" ? response.imageUrl : undefined,
+    sourceUrl: typeof response.sourceUrl === "string" ? response.sourceUrl : undefined,
   };
 }

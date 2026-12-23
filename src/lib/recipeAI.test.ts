@@ -1,13 +1,17 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { normalizeAIResponse, parseRecipeWithAI } from "@/lib/recipeAI";
 
+vi.mock("@/lib/aiAuth", () => ({
+  aiHeaders: async () => ({ "Content-Type": "application/json" }),
+}));
+
 describe("normalizeAIResponse", () => {
   it("normaliza ingredientes, dificuldade e categorias", () => {
     const result = normalizeAIResponse({
       title: "Bolo",
       description: "fofo",
       ingredients: [{ id: "", name: "Farinha", quantity: "2", unit: "xícaras" }],
-      instructions: "Misture tudo",
+      steps: ["Misture tudo"],
       difficulty: "easy" as never,
       categories: ["dessert", "snack"] as never,
       prepTime: 30,

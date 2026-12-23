@@ -9,8 +9,13 @@ import {
   ArrowLeft,
   X,
   Plus,
+  MessageCircle,
+  Home,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { groupByAisle } from "@/lib/shoppingAggregate";
+import { splitByPantry } from "@/lib/mealPlan";
 import { Checkbox } from "@/components/ui/checkbox";
 import { useRecipes } from "@/contexts/RecipeContext";
 import { toast } from "sonner";
@@ -24,7 +29,14 @@ export function ShoppingList() {
     removeFromShoppingList,
     clearShoppingList,
     getShoppingListIngredients,
+    extraItems,
+    addExtraItem,
+    removeExtraItem,
+    pantry,
+    addPantryItem,
+    removePantryItem,
   } = useRecipes();
+  const [newItem, setNewItem] = useState("");
 
   const [checkedItems, setCheckedItems] = useState<Set<string>>(() => {
     const storedItems = localStorage.getItem("shopping-list-checked-items");
@@ -39,8 +51,38 @@ export function ShoppingList() {
     }
   });
   const ingredients = useMemo(
-    () => getShoppingListIngredients(),
-    [getShoppingListIngredients],
+    () => splitByPantry(getShoppingListIngredients(), pantry).needed,
+    [getShoppingListIngredients, pantry],
+  );
+
+  const groups = useMemo(() => groupByAisle(ingredients), [ingredients]);
+  const totalItems = ingredients.length + extraItems.length;
+
+  const handleAddExtra = async (event?: React.FormEvent) => {
+    event?.preventDefault();
+    const text = newItem.trim();
+    if (!text) return;
+    setNewItem("");
+    try {
+      await addExtraItem(text);
+    } catch (err) {
+      setNewItem(text);
+      toast.error(err instanceof Error ? err.message : "Erro ao adicionar item");
+    }
+  };
+
+  const addItemForm = (
+    <form onSubmit={handleAddExtra} className="flex gap-2">
+      <Input
+        value={newItem}
+        onChange={(e) => setNewItem(e.target.value)}
+        placeholder="Adicionar item avulso (ex: papel toalha)"
+        aria-label="Adicionar item avulso"
+      />
+      <Button type="submit" size="icon" disabled={!newItem.trim()} aria-label="Adicionar">
+        <Plus className="h-4 w-4" />
+      </Button>
+    </form>
   );
 
   useEffect(() => {
@@ -51,14 +93,17 @@ export function ShoppingList() {
   }, [checkedItems]);
 
   useEffect(() => {
-    const validIds = new Set(ingredients.map((ingredient) => ingredient.id));
+    const validIds = new Set([
+      ...ingredients.map((ingredient) => ingredient.id),
+      ...extraItems.map((item) => `extra-${item.id}`),
+    ]);
     setCheckedItems((current) => {
       const next = new Set(
         Array.from(current).filter((itemId) => validIds.has(itemId)),
       );
       return next.size === current.size ? current : next;
     });
-  }, [ingredients]);
+  }, [ingredients, extraItems]);
 
   const handleToggleItem = (id: string) => {
     setCheckedItems((prev) => {
@@ -72,15 +117,24 @@ export function ShoppingList() {
     });
   };
 
-  const handleCopyList = async () => {
-    const listText = ingredients
-      .map((ing) =>
-        [ing.quantity, ing.unit, ing.name].filter(Boolean).join(" ").trim(),
-      )
-      .map((line) => `- ${line}`)
-      .join("\n");
+  const buildListText = () =>
+    [
+      ...groups.flatMap(({ aisle, items }) => [
+        `${aisle}:`,
+        ...items.map(
+          (ing) =>
+            `- ${[ing.quantity, ing.unit, ing.name].filter(Boolean).join(" ").trim()}`,
+        ),
+      ]),
+      ...(extraItems.length ? ["Outros itens:", ...extraItems.map((i) => `- ${i.text}`)] : []),
+    ].join("\n");
 
-    await navigator.clipboard.writeText(listText);
+  const handleWhatsApp = () => {
+    window.open(`https://wa.me/?text=${encodeURIComponent(buildListText())}`, "_blank", "noopener");
+  };
+
+  const handleCopyList = async () => {
+    await navigator.clipboard.writeText(buildListText());
     toast.success("Lista copiada para a área de transferência!");
   };
 
@@ -111,7 +165,7 @@ export function ShoppingList() {
     );
   }
 
-  if (shoppingList.length === 0) {
+  if (shoppingList.length === 0 && extraItems.length === 0) {
     return (
       <motion.div
         initial={{ opacity: 0 }}
@@ -132,6 +186,7 @@ export function ShoppingList() {
           <Plus className="h-4 w-4" />
           Explorar Receitas
         </Button>
+        <div className="mt-6 w-full max-w-sm">{addItemForm}</div>
       </motion.div>
     );
   }
@@ -153,7 +208,7 @@ export function ShoppingList() {
           </h1>
           <p className="text-muted-foreground">
             {shoppingList.length} receita{shoppingList.length !== 1 && "s"} •{" "}
-            {ingredients.length} ingrediente{ingredients.length !== 1 && "s"}
+            {totalItems} ite{totalItems !== 1 ? "ns" : "m"}
           </p>
         </div>
       </div>
@@ -174,7 +229,10 @@ export function ShoppingList() {
                 exit={{ opacity: 0, scale: 0.8 }}
                 className="flex items-center gap-2 rounded-full bg-secondary px-4 py-2 text-sm"
               >
-                <span>{item.recipeName}</span>
+                <span>
+                  {item.recipeName}
+                  {(item.times ?? 1) > 1 && ` ×${item.times}`}
+                </span>
                 <button
                   onClick={() => void removeFromShoppingList(item.recipeId)}
                   className="rounded-full p-0.5 hover:bg-muted"
@@ -203,6 +261,11 @@ export function ShoppingList() {
               <Copy className="h-4 w-4" />
               Copiar
             </Button>
+            <Button variant="ghost" size="sm" onClick={handleWhatsApp} className="gap-2">
+              <MessageCircle className="h-4 w-4" />
+              <span className="hidden sm:inline">WhatsApp</span>
+              <span className="sr-only sm:hidden">WhatsApp</span>
+            </Button>
             <Button
               variant="ghost"
               size="sm"
@@ -215,51 +278,126 @@ export function ShoppingList() {
           </div>
         </div>
 
-        <div className="mt-4 divide-y divide-border">
-          <AnimatePresence>
-            {ingredients.map((ingredient, index) => {
-              const isChecked = checkedItems.has(ingredient.id);
-              return (
-                <motion.div
-                  key={ingredient.id}
-                  initial={{ opacity: 0, x: -10 }}
-                  animate={{ opacity: 1, x: 0 }}
-                  transition={{ delay: index * 0.03 }}
-                  className="flex items-center gap-3 py-3"
-                >
-                  <Checkbox
-                    id={ingredient.id}
-                    checked={isChecked}
-                    onCheckedChange={() => handleToggleItem(ingredient.id)}
-                  />
-                  <label
-                    htmlFor={ingredient.id}
-                    className={`flex-1 cursor-pointer transition-all ${
-                      isChecked
-                        ? "text-muted-foreground line-through"
-                        : "text-foreground"
-                    }`}
-                  >
-                    <span className="font-medium">
-                      {ingredient.quantity} {ingredient.unit}
-                    </span>
-                    {" - "}
-                    {ingredient.name}
-                  </label>
-                  {isChecked && <Check className="h-4 w-4 text-accent" />}
-                </motion.div>
-              );
-            })}
-          </AnimatePresence>
+        <div className="mt-4 space-y-6">
+          {groups.map(({ aisle, items }) => (
+            <section key={aisle}>
+              <h3 className="mb-1 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+                {aisle}
+              </h3>
+              <div className="divide-y divide-border">
+                <AnimatePresence>
+                  {items.map((ingredient) => {
+                    const isChecked = checkedItems.has(ingredient.id);
+                    return (
+                      <motion.div
+                        key={ingredient.id}
+                        initial={{ opacity: 0, x: -10 }}
+                        animate={{ opacity: 1, x: 0 }}
+                        className="flex items-center gap-3 py-3"
+                      >
+                        <Checkbox
+                          id={ingredient.id}
+                          checked={isChecked}
+                          onCheckedChange={() => handleToggleItem(ingredient.id)}
+                        />
+                        <label
+                          htmlFor={ingredient.id}
+                          className={`flex-1 cursor-pointer transition-all ${
+                            isChecked ? "text-muted-foreground line-through" : "text-foreground"
+                          }`}
+                        >
+                          {(ingredient.quantity || ingredient.unit) && (
+                            <>
+                              <span className="font-medium">
+                                {[ingredient.quantity, ingredient.unit].filter(Boolean).join(" ")}
+                              </span>
+                              {" - "}
+                            </>
+                          )}
+                          {ingredient.name}
+                        </label>
+                        {isChecked && <Check className="h-4 w-4 text-accent" />}
+                        <button
+                          onClick={() =>
+                            void addPantryItem(ingredient.name).catch(() => toast.error("Erro ao salvar na despensa"))
+                          }
+                          aria-label={`Já tenho ${ingredient.name} em casa`}
+                          title="Já tenho em casa"
+                          className="rounded-full p-1 text-muted-foreground hover:bg-muted"
+                        >
+                          <Home className="h-3.5 w-3.5" />
+                        </button>
+                      </motion.div>
+                    );
+                  })}
+                </AnimatePresence>
+              </div>
+            </section>
+          ))}
+
+          {extraItems.length > 0 && (
+            <section>
+              <h3 className="mb-1 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+                Itens avulsos
+              </h3>
+              <div className="divide-y divide-border">
+                {extraItems.map((item) => {
+                  const id = `extra-${item.id}`;
+                  const isChecked = checkedItems.has(id);
+                  return (
+                    <div key={id} className="flex items-center gap-3 py-3">
+                      <Checkbox id={id} checked={isChecked} onCheckedChange={() => handleToggleItem(id)} />
+                      <label
+                        htmlFor={id}
+                        className={`flex-1 cursor-pointer ${
+                          isChecked ? "text-muted-foreground line-through" : "text-foreground"
+                        }`}
+                      >
+                        {item.text}
+                      </label>
+                      <button
+                        onClick={() => void removeExtraItem(item.id)}
+                        aria-label={`Remover ${item.text}`}
+                        className="rounded-full p-1 text-muted-foreground hover:bg-muted"
+                      >
+                        <X className="h-3.5 w-3.5" />
+                      </button>
+                    </div>
+                  );
+                })}
+              </div>
+            </section>
+          )}
         </div>
+
+        <div className="mt-4 border-t border-border pt-4">{addItemForm}</div>
       </div>
+
+      {pantry.length > 0 && (
+        <div className="rounded-2xl bg-card p-6 shadow-card">
+          <h2 className="font-display text-lg font-semibold text-foreground">Já tenho em casa</h2>
+          <p className="text-sm text-muted-foreground">Não entram na lista. Toque para voltar a comprar.</p>
+          <div className="mt-3 flex flex-wrap gap-2">
+            {pantry.map((item) => (
+              <button
+                key={item.id}
+                onClick={() => void removePantryItem(item.id)}
+                className="flex items-center gap-2 rounded-full bg-secondary px-4 py-2 text-sm"
+              >
+                {item.name}
+                <X className="h-3.5 w-3.5" />
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
 
       {/* Progress */}
       <div className="rounded-2xl bg-card p-6 shadow-card">
         <div className="flex items-center justify-between text-sm">
           <span className="text-muted-foreground">Progresso</span>
           <span className="font-medium text-foreground">
-            {checkedItems.size} de {ingredients.length}
+            {checkedItems.size} de {totalItems}
           </span>
         </div>
         <div className="mt-2 h-2 overflow-hidden rounded-full bg-secondary">
@@ -267,7 +405,7 @@ export function ShoppingList() {
             className="h-full bg-accent"
             initial={{ width: 0 }}
             animate={{
-              width: `${(checkedItems.size / ingredients.length) * 100}%`,
+              width: `${totalItems ? (checkedItems.size / totalItems) * 100 : 0}%`,
             }}
             transition={{ duration: 0.3 }}
           />

@@ -1,8 +1,9 @@
 import { Toaster } from "@/components/ui/toaster";
 import { Toaster as Sonner } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
+import { ThemeProvider } from "next-themes";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { BrowserRouter, Routes, Route } from "react-router-dom";
+import { BrowserRouter, Routes, Route, Navigate } from "react-router-dom";
 import { RecipeProvider } from "@/contexts/RecipeContext";
 import { AuthProvider } from "@/auth/AuthContext";
 import { authConfig } from "@/auth/authConfig";
@@ -11,6 +12,8 @@ import { ProtectedRoute } from "@/components/auth/ProtectedRoute";
 import { ErrorBoundary } from "@/components/ErrorBoundary";
 import Index from "./pages/Index";
 import NewRecipe from "./pages/NewRecipe";
+import ImportShared from "./pages/ImportShared";
+import MealPlanPage from "./pages/MealPlanPage";
 import ShoppingListPage from "./pages/ShoppingListPage";
 import RecipeDetail from "./pages/RecipeDetail";
 import SharedRecipe from "./pages/SharedRecipe";
@@ -21,6 +24,11 @@ import EditRecipe from "./pages/EditRecipe";
 import Landing from "./pages/Landing";
 import { useAuth } from "@/auth/AuthContext";
 import CookRecipe from "./pages/CookRecipe";
+import Books from "./pages/Books";
+import BookDetail from "./pages/BookDetail";
+import BookRecipeView from "./pages/BookRecipeView";
+import BookRecipeEdit from "./pages/BookRecipeEdit";
+import JoinBook, { PENDING_INVITE_KEY } from "./pages/JoinBook";
 
 const queryClient = new QueryClient();
 
@@ -40,11 +48,17 @@ const HomeRoute = () => {
     );
   }
 
-  return isAuthenticated ? <Index /> : <Landing />;
+  if (isAuthenticated) {
+    const pendingInvite = localStorage.getItem(PENDING_INVITE_KEY);
+    if (pendingInvite) return <Navigate to={`/convite/${pendingInvite}`} replace />;
+    return <Index />;
+  }
+  return <Landing />;
 };
 
 const App = () => (
   <ErrorBoundary>
+    <ThemeProvider attribute="class" defaultTheme="system" enableSystem>
     <QueryClientProvider client={queryClient}>
       <TooltipProvider>
         <AuthProvider config={authConfig}>
@@ -54,6 +68,15 @@ const App = () => (
             <BrowserRouter>
               <Routes>
               <Route path="/auth" element={<Auth />} />
+              <Route path="/importar" element={<ImportShared />} />
+              <Route
+                path="/semana"
+                element={
+                  <ProtectedRoute>
+                    <MealPlanPage />
+                  </ProtectedRoute>
+                }
+              />
               <Route path="/compartilhar/:shareId" element={<SharedRecipe />} />
               <Route
                 path="/"
@@ -107,6 +130,47 @@ const App = () => (
                   </ProtectedRoute>
                 }
               />
+              <Route
+                path="/livros"
+                element={
+                  <ProtectedRoute>
+                    <Books />
+                  </ProtectedRoute>
+                }
+              />
+              <Route
+                path="/livros/:bookId"
+                element={
+                  <ProtectedRoute>
+                    <BookDetail />
+                  </ProtectedRoute>
+                }
+              />
+              <Route
+                path="/livros/:bookId/nova"
+                element={
+                  <ProtectedRoute>
+                    <BookRecipeEdit />
+                  </ProtectedRoute>
+                }
+              />
+              <Route
+                path="/livros/:bookId/receita/:recipeId"
+                element={
+                  <ProtectedRoute>
+                    <BookRecipeView />
+                  </ProtectedRoute>
+                }
+              />
+              <Route
+                path="/livros/:bookId/receita/:recipeId/editar"
+                element={
+                  <ProtectedRoute>
+                    <BookRecipeEdit />
+                  </ProtectedRoute>
+                }
+              />
+              <Route path="/convite/:code" element={<JoinBook />} />
                 {/* ADD ALL CUSTOM ROUTES ABOVE THE CATCH-ALL "*" ROUTE */}
                 <Route path="*" element={<NotFound />} />
               </Routes>
@@ -115,6 +179,7 @@ const App = () => (
         </AuthProvider>
       </TooltipProvider>
     </QueryClientProvider>
+    </ThemeProvider>
   </ErrorBoundary>
 );
 

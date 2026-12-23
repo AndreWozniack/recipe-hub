@@ -1,4 +1,5 @@
 import { useState, useEffect } from "react";
+import { RecipeImage } from "@/components/recipes/RecipeImage";
 import { useParams, useNavigate } from "react-router-dom";
 import {
   ArrowLeft,
@@ -113,6 +114,7 @@ export default function SharedRecipe() {
         difficulty: recipe.difficulty,
         isFavorite: false,
         cookMode: recipe.cookMode || null,
+        imageUrl: recipe.imageUrl,
       });
 
       toast.success("Receita adicionada à sua biblioteca!");
@@ -283,6 +285,14 @@ export default function SharedRecipe() {
               ) : null}
             </div>
           </div>
+
+          {recipe.imageUrl && (
+            <RecipeImage
+              src={recipe.imageUrl}
+              alt={recipe.title}
+              className="h-56 w-full rounded-2xl object-cover"
+            />
+          )}
 
           {/* Meta Info */}
           <div className="flex flex-wrap items-center gap-4 text-muted-foreground">

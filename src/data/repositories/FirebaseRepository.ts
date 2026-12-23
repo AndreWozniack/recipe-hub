@@ -1,5 +1,6 @@
 import { Recipe, RecipeFolder } from "@/types/recipe";
-import { IRecipeRepository, ShoppingListItem } from "./types";
+import { ExtraShoppingItem, IRecipeRepository, PantryItem, ShoppingListItem } from "./types";
+import type { MealPlan } from "@/lib/mealPlan";
 import {
   getDatabase,
   ref,
@@ -9,6 +10,7 @@ import {
   child,
   Database,
   update,
+  push,
 } from "firebase/database";
 import { getAuth, Auth } from "firebase/auth";
 import { FirebaseApp } from "firebase/app";
@@ -73,6 +75,20 @@ export class FirebaseRepository implements IRecipeRepository {
       throw new Error("User must be authenticated");
     }
     return ref(this.db, `users/${this.userId}/shoppingList`);
+  }
+
+  private getUserDataRef(path: "mealPlan" | "pantry") {
+    if (!this.userId) {
+      throw new Error("User must be authenticated");
+    }
+    return ref(this.db, `users/${this.userId}/${path}`);
+  }
+
+  private getUserExtraItemsRef() {
+    if (!this.userId) {
+      throw new Error("User must be authenticated");
+    }
+    return ref(this.db, `users/${this.userId}/shoppingExtras`);
   }
 
   private getUserFoldersRef() {
@@ -408,12 +424,118 @@ export class FirebaseRepository implements IRecipeRepository {
     await this.ensureAuthenticated();
 
     try {
-      const shoppingListRef = this.getUserShoppingListRef();
-      await remove(shoppingListRef);
+      await Promise.all([
+        remove(this.getUserShoppingListRef()),
+        remove(this.getUserExtraItemsRef()),
+      ]);
     } catch (error) {
       const errorMessage = this.formatError(error, "limpar lista de compras");
       console.error("Erro ao limpar lista de compras:", error);
       throw new Error(errorMessage);
+    }
+  }
+
+  async setShoppingRecipes(entries: ShoppingListItem[]): Promise<void> {
+    await this.ensureAuthenticated();
+    try {
+      const listRef = this.getUserShoppingListRef();
+      const snapshot = await get(listRef);
+      const current = (snapshot.val() ?? {}) as Record<string, ShoppingListItem>;
+      await Promise.all(
+        entries.map((entry, index) => {
+          const key =
+            Object.keys(current).find((k) => current[k]!.recipeId === entry.recipeId) ??
+            `${Date.now()}-${index}`;
+          return set(child(listRef, key), entry);
+        }),
+      );
+    } catch (error) {
+      throw new Error(this.formatError(error, "gerar lista de compras"));
+    }
+  }
+
+  async getMealPlan(): Promise<MealPlan> {
+    await this.ensureAuthenticated();
+    try {
+      const snapshot = await get(this.getUserDataRef("mealPlan"));
+      return (snapshot.val() ?? {}) as MealPlan;
+    } catch (error) {
+      throw new Error(this.formatError(error, "carregar o plano da semana"));
+    }
+  }
+
+  async setMeal(key: string, recipeId: string | null): Promise<void> {
+    await this.ensureAuthenticated();
+    try {
+      const mealRef = child(this.getUserDataRef("mealPlan"), key);
+      await (recipeId ? set(mealRef, recipeId) : remove(mealRef));
+    } catch (error) {
+      throw new Error(this.formatError(error, "salvar o plano da semana"));
+    }
+  }
+
+  async getPantry(): Promise<PantryItem[]> {
+    await this.ensureAuthenticated();
+    try {
+      const snapshot = await get(this.getUserDataRef("pantry"));
+      return Object.entries((snapshot.val() ?? {}) as Record<string, { name: string }>).map(
+        ([id, value]) => ({ id, name: value.name }),
+      );
+    } catch (error) {
+      throw new Error(this.formatError(error, "carregar a despensa"));
+    }
+  }
+
+  async addPantryItem(name: string): Promise<PantryItem> {
+    await this.ensureAuthenticated();
+    try {
+      const itemRef = push(this.getUserDataRef("pantry"));
+      await set(itemRef, { name });
+      return { id: itemRef.key!, name };
+    } catch (error) {
+      throw new Error(this.formatError(error, "salvar na despensa"));
+    }
+  }
+
+  async removePantryItem(id: string): Promise<void> {
+    await this.ensureAuthenticated();
+    try {
+      await remove(child(this.getUserDataRef("pantry"), id));
+    } catch (error) {
+      throw new Error(this.formatError(error, "remover da despensa"));
+    }
+  }
+
+  async getExtraItems(): Promise<ExtraShoppingItem[]> {
+    await this.ensureAuthenticated();
+    try {
+      const snapshot = await get(this.getUserExtraItemsRef());
+      if (!snapshot.exists()) return [];
+      return Object.entries(snapshot.val() as Record<string, { text: string }>).map(
+        ([id, value]) => ({ id, text: value.text }),
+      );
+    } catch (error) {
+      throw new Error(this.formatError(error, "carregar itens avulsos"));
+    }
+  }
+
+  async addExtraItem(text: string): Promise<ExtraShoppingItem> {
+    await this.ensureAuthenticated();
+    try {
+      const id = `${Date.now()}${Math.floor(Math.random() * 1000)}`;
+      await set(child(this.getUserExtraItemsRef(), id), { text });
+      return { id, text };
+    } catch (error) {
+      throw new Error(this.formatError(error, "adicionar item"));
+    }
+  }
+
+  async removeExtraItem(id: string): Promise<void> {
+    await this.ensureAuthenticated();
+    try {
+      await remove(child(this.getUserExtraItemsRef(), id));
+    } catch (error) {
+      throw new Error(this.formatError(error, "remover item"));
     }
   }
 
@@ -435,10 +557,13 @@ export class FirebaseRepository implements IRecipeRepository {
         description: recipe.description,
         ingredients: recipe.ingredients,
         instructions: recipe.instructions,
+        steps: recipe.steps,
         categories: recipe.categories,
         prepTime: recipe.prepTime,
         servings: recipe.servings,
         difficulty: recipe.difficulty,
+        imageUrl: recipe.imageUrl,
+        tags: recipe.tags,
         cookMode: recipe.cookMode || null,
       });
 

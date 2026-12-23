@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { motion } from "framer-motion";
 import {
   Search,
@@ -16,13 +16,17 @@ import { Header } from "@/components/layout/Header";
 import { CategoryFilter } from "@/components/recipes/CategoryFilter";
 import { RecipeCard } from "@/components/recipes/RecipeCard";
 import { ImportSharedRecipeDialog } from "@/components/recipes/ImportSharedRecipeDialog";
+import { matchesQuery, SORT_LABELS, SortOrder, sortRecipes, withinTime } from "@/lib/recipeSearch";
 import { ImportRecipeDialog } from "@/components/recipes/ImportRecipeDialog";
+import { clearPendingShare, readPendingShare } from "@/lib/shareTarget";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { useRecipes } from "@/contexts/RecipeContext";
 import { Category } from "@/types/recipe";
 import { toast } from "sonner";
+import { AIRecipeResponse } from "@/lib/recipeAI";
+import { mirrorRemoteImage } from "@/lib/recipeImages";
 import { useNavigate } from "react-router-dom";
 
 type FolderFilter = "all" | "unfiled" | string;
@@ -37,8 +41,36 @@ const Index = () => {
     createFolder,
     deleteFolder,
     updateRecipe,
+    addRecipe,
   } = useRecipes();
+
+  const handleQuickSave = async (parsed: AIRecipeResponse) => {
+    if (parsed.ingredients.length === 0 || parsed.steps.length === 0) {
+      throw new Error("A receita veio incompleta. Use \"Revisar antes\" para completar.");
+    }
+    const imageUrl = parsed.imageUrl ? await mirrorRemoteImage(parsed.imageUrl) : undefined;
+    const saved = await addRecipe({
+      title: parsed.title,
+      description: parsed.description,
+      categories: parsed.categories,
+      ingredients: parsed.ingredients,
+      steps: parsed.steps,
+      instructions: parsed.steps.join("\n"),
+      prepTime: parsed.prepTime,
+      servings: parsed.servings,
+      difficulty: parsed.difficulty,
+      isFavorite: false,
+      imageUrl,
+    });
+    toast.success(`"${saved.title}" salva!`, {
+      action: { label: "Abrir", onClick: () => navigate(`/receita/${saved.id}`) },
+    });
+  };
   const [searchQuery, setSearchQuery] = useState("");
+  const [maxTime, setMaxTime] = useState<number | null>(null);
+  const [sortOrder, setSortOrder] = useState<SortOrder>("recent");
+  const [shared] = useState(readPendingShare);
+  useEffect(clearPendingShare, []);
   const [selectedCategories, setSelectedCategories] = useState<Category[]>([]);
   const [showFavorites, setShowFavorites] = useState(false);
   const [selectedFolder, setSelectedFolder] = useState<FolderFilter>("all");
@@ -47,12 +79,8 @@ const Index = () => {
   const [folderSheetOpen, setFolderSheetOpen] = useState(false);
 
   const filteredRecipes = useMemo(() => {
-    return recipes.filter((recipe) => {
-      // Search filter
-      const matchesSearch =
-        searchQuery === "" ||
-        recipe.title.toLowerCase().includes(searchQuery.toLowerCase()) ||
-        recipe.description?.toLowerCase().includes(searchQuery.toLowerCase());
+    const filtered = recipes.filter((recipe) => {
+      const matchesSearch = matchesQuery(recipe, searchQuery) && withinTime(recipe, maxTime);
 
       // Category filter
       const matchesCategory =
@@ -73,7 +101,8 @@ const Index = () => {
         matchesSearch && matchesCategory && matchesFavorites && matchesFolder
       );
     });
-  }, [recipes, searchQuery, selectedCategories, showFavorites, selectedFolder]);
+    return sortRecipes(filtered, sortOrder);
+  }, [recipes, searchQuery, selectedCategories, showFavorites, selectedFolder, maxTime, sortOrder]);
 
   const folderCounts = useMemo(() => {
     const counts = new Map<string, number>();
@@ -140,26 +169,7 @@ const Index = () => {
       <Header />
 
       <main className="container mx-auto px-4 py-8">
-        {/* Hero Section */}
-        <motion.section
-          initial={{ opacity: 0, y: 20 }}
-          animate={{ opacity: 1, y: 0 }}
-          className="mb-10 text-center"
-        >
-          <div className="inline-flex items-center gap-2 rounded-full bg-primary/10 px-4 py-2 text-sm text-primary">
-            <ChefHat className="h-4 w-4" />
-            Meu Livro de Receitas
-          </div>
-          <h1 className="mt-4 font-display text-4xl font-bold tracking-tight text-foreground sm:text-5xl">
-            Suas receitas favoritas
-            <br />
-            <span className="text-primary">em um só lugar</span>
-          </h1>
-          <p className="mx-auto mt-4 max-w-xl text-lg text-muted-foreground">
-            Organize suas receitas, gere listas de compras e nunca mais perca
-            aquela receita especial.
-          </p>
-        </motion.section>
+        <h1 className="sr-only">Minhas receitas</h1>
 
         <div className="grid gap-8 lg:grid-cols-[280px_minmax(0,1fr)]">
           {/* Sidebar — desktop */}
@@ -413,7 +423,7 @@ const Index = () => {
                   <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
                   <Input
                     type="search"
-                    placeholder="Buscar receitas..."
+                    placeholder="Buscar por nome, ingrediente ou tag..."
                     value={searchQuery}
                     onChange={(e) => setSearchQuery(e.target.value)}
                     className="pl-10"
@@ -435,12 +445,40 @@ const Index = () => {
 
                 {/* Import IA */}
                 <ImportRecipeDialog
+                  shared={shared}
+                  onQuickSave={handleQuickSave}
                   onRecipeImported={(recipe) =>
                     navigate("/nova-receita", { state: { importedRecipe: recipe } })
                   }
                 />
 
                 <ImportSharedRecipeDialog />
+              </div>
+
+              <div className="flex flex-wrap items-center gap-2 text-sm">
+                <select
+                  aria-label="Ordenar"
+                  className="rounded-md border border-input bg-background px-3 py-2"
+                  value={sortOrder}
+                  onChange={(e) => setSortOrder(e.target.value as SortOrder)}
+                >
+                  {Object.entries(SORT_LABELS).map(([value, label]) => (
+                    <option key={value} value={value}>
+                      {label}
+                    </option>
+                  ))}
+                </select>
+                <select
+                  aria-label="Tempo de preparo"
+                  className="rounded-md border border-input bg-background px-3 py-2"
+                  value={maxTime ?? ""}
+                  onChange={(e) => setMaxTime(e.target.value ? Number(e.target.value) : null)}
+                >
+                  <option value="">Qualquer tempo</option>
+                  <option value="15">Até 15 min</option>
+                  <option value="30">Até 30 min</option>
+                  <option value="60">Até 1 hora</option>
+                </select>
               </div>
 
               <CategoryFilter
@@ -486,7 +524,32 @@ const Index = () => {
             </div>
           ) : null}
 
-          {!loading && !error && filteredRecipes.length === 0 ? (
+          {!loading && !error && recipes.length === 0 ? (
+            <div className="flex flex-col items-center py-20 text-center">
+              <div className="flex h-16 w-16 items-center justify-center rounded-full bg-primary/10">
+                <ChefHat className="h-8 w-8 text-primary" />
+              </div>
+              <h2 className="mt-4 font-display text-xl font-semibold text-foreground">
+                Cole um link para começar
+              </h2>
+              <p className="mt-2 max-w-sm text-muted-foreground">
+                Importe de um site, de um texto ou de uma foto. Ou escreva a sua.
+              </p>
+              <div className="mt-4 flex gap-2">
+                <ImportRecipeDialog
+                  onQuickSave={handleQuickSave}
+                  onRecipeImported={(recipe) =>
+                    navigate("/nova-receita", { state: { importedRecipe: recipe } })
+                  }
+                />
+                <Button size="sm" onClick={() => navigate("/nova-receita")}>
+                  Escrever receita
+                </Button>
+              </div>
+            </div>
+          ) : null}
+
+          {!loading && !error && recipes.length > 0 && filteredRecipes.length === 0 ? (
             <motion.div
               initial={{ opacity: 0 }}
               animate={{ opacity: 1 }}

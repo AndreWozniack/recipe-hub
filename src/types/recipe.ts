@@ -48,6 +48,11 @@ export interface Recipe {
   difficulty?: Difficulty;
   isFavorite: boolean;
   imageUrl?: string;
+  tags?: string[];
+  /** Pessoal: anotações e histórico de preparo */
+  notes?: string;
+  cookedCount?: number;
+  lastCookedAt?: string;
   cookMode?: CookMode | null;
   createdAt: Date;
 }
