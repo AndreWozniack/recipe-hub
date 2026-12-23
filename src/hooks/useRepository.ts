@@ -1,4 +1,5 @@
-import { useState, useEffect, useCallback } from "react";
+import { useState, useEffect, useCallback, useRef } from "react";
+import { loadOfflineData, saveOfflineData } from "@/lib/offlineCache";
 import { Recipe, Ingredient, RecipeFolder } from "@/types/recipe";
 import { ExtraShoppingItem, getRepository, ShoppingListItem } from "@/data/repositories";
 import {
@@ -9,6 +10,8 @@ import { generateStructuredCookMode } from "@/lib/recipeCookAI";
 
 interface UseRepositoryOptions {
   enabled?: boolean;
+  /** Identifica a cópia offline dos dados no aparelho */
+  userId?: string;
 }
 
 const COOK_MODE_RELEVANT_FIELDS: Array<keyof Recipe> = [
@@ -33,7 +36,7 @@ function shouldRefreshCookMode(updates: Partial<Recipe>) {
  * The underlying repository can be switched between localStorage, Supabase, or AWS
  * without changing any component code.
  */
-export function useRepository({ enabled = true }: UseRepositoryOptions = {}) {
+export function useRepository({ enabled = true, userId }: UseRepositoryOptions = {}) {
   const [recipes, setRecipes] = useState<Recipe[]>([]);
   const [folders, setFolders] = useState<RecipeFolder[]>([]);
   const [shoppingList, setShoppingList] = useState<ShoppingListItem[]>([]);
@@ -42,9 +45,12 @@ export function useRepository({ enabled = true }: UseRepositoryOptions = {}) {
   const [error, setError] = useState<Error | null>(null);
 
   const repository = getRepository();
+  // Dono dos dados em memória; só então vale gravar a cópia offline.
+  const loadedFor = useRef<string | null>(null);
 
   // Load initial data
   const loadData = useCallback(async () => {
+    loadedFor.current = null;
     if (!enabled) {
       setRecipes([]);
       setFolders([]);
@@ -55,9 +61,19 @@ export function useRepository({ enabled = true }: UseRepositoryOptions = {}) {
       return;
     }
 
+    const offline = userId ? loadOfflineData(userId) : null;
+
     try {
-      setLoading(true);
       setError(null);
+      if (offline) {
+        // Mostra a cópia do aparelho na hora e atualiza quando a rede responder.
+        setRecipes(offline.recipes.map(normalizeRecipe));
+        setFolders(offline.folders);
+        setShoppingList(offline.shoppingList);
+        setExtraItems(offline.extraItems);
+        loadedFor.current = userId!;
+      }
+      setLoading(!offline);
       const [recipesData, foldersData, shoppingListData, extraItemsData] = await Promise.all([
         repository.getAll(),
         repository.getFolders(),
@@ -68,16 +84,25 @@ export function useRepository({ enabled = true }: UseRepositoryOptions = {}) {
       setFolders(foldersData);
       setShoppingList(shoppingListData);
       setExtraItems(extraItemsData);
+      loadedFor.current = userId ?? null;
     } catch (err) {
-      setError(err instanceof Error ? err : new Error("Failed to load data"));
+      if (!offline) {
+        setError(err instanceof Error ? err : new Error("Failed to load data"));
+      }
     } finally {
       setLoading(false);
     }
-  }, [enabled, repository]);
+  }, [enabled, repository, userId]);
 
   useEffect(() => {
     loadData();
   }, [loadData]);
+
+  useEffect(() => {
+    if (userId && loadedFor.current === userId) {
+      saveOfflineData(userId, { recipes, folders, shoppingList, extraItems });
+    }
+  }, [userId, recipes, folders, shoppingList, extraItems]);
 
   const persistCookMode = useCallback(
     async (recipe: Recipe) => {

@@ -7,10 +7,11 @@ const auth = vi.hoisted(() => ({
 vi.mock("firebase/app", () => ({ getApp: () => ({}) }));
 vi.mock("firebase/auth", () => ({ getAuth: () => auth }));
 
-import { convertTextToSteps, parseRecipeFromUrl, parseRecipeWithAI } from "@/lib/recipeAI";
+import { convertTextToSteps, parseRecipeFromPhoto, parseRecipeFromUrl, parseRecipeWithAI } from "@/lib/recipeAI";
 import { generateStructuredCookMode } from "@/lib/recipeCookAI";
 
 const calls = [
+  ["parseRecipeFromPhoto", () => parseRecipeFromPhoto({ image: "abc", mediaType: "image/jpeg" })],
   ["parseRecipeWithAI", () => parseRecipeWithAI("x".repeat(60))],
   ["parseRecipeFromUrl", () => parseRecipeFromUrl("https://example.com/bolo")],
   ["convertTextToSteps", () => convertTextToSteps("Misture tudo e asse.")],

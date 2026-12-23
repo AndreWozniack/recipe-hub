@@ -36,8 +36,8 @@ interface RecipeContextType {
 const RecipeContext = createContext<RecipeContextType | undefined>(undefined);
 
 export function RecipeProvider({ children }: { children: React.ReactNode }) {
-  const { isAuthenticated, loading: authLoading } = useAuth();
-  const repository = useRepository({ enabled: isAuthenticated });
+  const { user, isAuthenticated, loading: authLoading } = useAuth();
+  const repository = useRepository({ enabled: isAuthenticated, userId: user?.id });
 
   return (
     <RecipeContext.Provider

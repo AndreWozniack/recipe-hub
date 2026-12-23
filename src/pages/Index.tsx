@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { motion } from "framer-motion";
 import {
   Search,
@@ -17,6 +17,7 @@ import { CategoryFilter } from "@/components/recipes/CategoryFilter";
 import { RecipeCard } from "@/components/recipes/RecipeCard";
 import { ImportSharedRecipeDialog } from "@/components/recipes/ImportSharedRecipeDialog";
 import { ImportRecipeDialog } from "@/components/recipes/ImportRecipeDialog";
+import { clearPendingShare, readPendingShare } from "@/lib/shareTarget";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
@@ -65,6 +66,8 @@ const Index = () => {
     });
   };
   const [searchQuery, setSearchQuery] = useState("");
+  const [shared] = useState(readPendingShare);
+  useEffect(clearPendingShare, []);
   const [selectedCategories, setSelectedCategories] = useState<Category[]>([]);
   const [showFavorites, setShowFavorites] = useState(false);
   const [selectedFolder, setSelectedFolder] = useState<FolderFilter>("all");
@@ -461,6 +464,7 @@ const Index = () => {
 
                 {/* Import IA */}
                 <ImportRecipeDialog
+                  shared={shared}
                   onQuickSave={handleQuickSave}
                   onRecipeImported={(recipe) =>
                     navigate("/nova-receita", { state: { importedRecipe: recipe } })

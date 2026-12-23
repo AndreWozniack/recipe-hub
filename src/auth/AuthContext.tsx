@@ -7,6 +7,7 @@ import React, {
 } from "react";
 import { AuthUser, AuthState, AuthConfig, IAuthProvider } from "./types";
 import { initializeAuth, getAuthProvider, isAuthInitialized } from "./index";
+import { clearOfflineData } from "@/lib/offlineCache";
 
 interface AuthContextType extends AuthState {
   signInWithGoogle: () => Promise<void>;
@@ -105,6 +106,7 @@ export function AuthProvider({ children, config }: AuthProviderProps) {
     setError(null);
     try {
       await provider.signOut();
+      clearOfflineData();
     } catch (err) {
       setError(err instanceof Error ? err.message : "Failed to sign out");
       throw err;

@@ -11,6 +11,7 @@ import { ProtectedRoute } from "@/components/auth/ProtectedRoute";
 import { ErrorBoundary } from "@/components/ErrorBoundary";
 import Index from "./pages/Index";
 import NewRecipe from "./pages/NewRecipe";
+import ImportShared from "./pages/ImportShared";
 import ShoppingListPage from "./pages/ShoppingListPage";
 import RecipeDetail from "./pages/RecipeDetail";
 import SharedRecipe from "./pages/SharedRecipe";
@@ -64,6 +65,7 @@ const App = () => (
             <BrowserRouter>
               <Routes>
               <Route path="/auth" element={<Auth />} />
+              <Route path="/importar" element={<ImportShared />} />
               <Route path="/compartilhar/:shareId" element={<SharedRecipe />} />
               <Route
                 path="/"

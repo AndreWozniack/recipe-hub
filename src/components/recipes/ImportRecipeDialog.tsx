@@ -1,5 +1,7 @@
 import { useState } from "react";
-import { Loader2, Wand2, Link, FileText } from "lucide-react";
+import { preparePhoto } from "@/lib/photo";
+import type { SharedContent } from "@/lib/shareTarget";
+import { Loader2, Wand2, Link, FileText, Camera } from "lucide-react";
 import {
   Dialog,
   DialogContent,
@@ -12,22 +14,25 @@ import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { parseRecipeWithAI, parseRecipeFromUrl, AIRecipeResponse } from "@/lib/recipeAI";
+import { parseRecipeWithAI, parseRecipeFromUrl, parseRecipeFromPhoto, AIRecipeResponse } from "@/lib/recipeAI";
 import { toast } from "sonner";
 
 interface ImportRecipeDialogProps {
   onRecipeImported?: (recipeData: AIRecipeResponse) => void;
   /** Se informado, mostra "Importar e salvar": salva direto, sem revisar no formulário */
   onQuickSave?: (recipeData: AIRecipeResponse) => Promise<void> | void;
+  /** Conteúdo vindo do "Compartilhar para o app": abre a janela já preenchida */
+  shared?: SharedContent | null;
 }
 
-type Mode = "text" | "url";
+type Mode = "text" | "url" | "photo";
 
-export function ImportRecipeDialog({ onRecipeImported, onQuickSave }: ImportRecipeDialogProps) {
-  const [open, setOpen] = useState(false);
-  const [mode, setMode] = useState<Mode>("url");
-  const [recipeText, setRecipeText] = useState("");
-  const [recipeUrl, setRecipeUrl] = useState("");
+export function ImportRecipeDialog({ onRecipeImported, onQuickSave, shared }: ImportRecipeDialogProps) {
+  const [open, setOpen] = useState(!!shared);
+  const [mode, setMode] = useState<Mode>(shared?.text ? "text" : "url");
+  const [recipeText, setRecipeText] = useState(shared?.text ?? "");
+  const [recipeUrl, setRecipeUrl] = useState(shared?.url ?? "");
+  const [photo, setPhoto] = useState<File | null>(null);
   const [loading, setLoading] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
@@ -45,6 +50,12 @@ export function ImportRecipeDialog({ onRecipeImported, onQuickSave }: ImportReci
           return;
         }
         parsedRecipe = await parseRecipeFromUrl(recipeUrl.trim());
+      } else if (mode === "photo") {
+        if (!photo) {
+          toast.error("Escolha uma foto");
+          return;
+        }
+        parsedRecipe = await parseRecipeFromPhoto(await preparePhoto(photo));
       } else {
         if (!recipeText.trim()) {
           toast.error("Cole o texto da receita");
@@ -61,6 +72,7 @@ export function ImportRecipeDialog({ onRecipeImported, onQuickSave }: ImportReci
       }
       setRecipeText("");
       setRecipeUrl("");
+      setPhoto(null);
       setOpen(false);
     } catch (error) {
       const message =
@@ -80,7 +92,12 @@ export function ImportRecipeDialog({ onRecipeImported, onQuickSave }: ImportReci
     }
   };
 
-  const isValid = mode === "url" ? recipeUrl.trim().length > 0 : recipeText.trim().length >= 50;
+  const isValid =
+    mode === "url"
+      ? recipeUrl.trim().length > 0
+      : mode === "photo"
+        ? !!photo
+        : recipeText.trim().length >= 50;
 
   return (
     <Dialog open={open} onOpenChange={(next) => { if (!loading) { setOpen(next); if (!next) setErrorMessage(null); } }}>
@@ -99,7 +116,7 @@ export function ImportRecipeDialog({ onRecipeImported, onQuickSave }: ImportReci
             Importar Receita com IA
           </DialogTitle>
           <DialogDescription>
-            Cole a URL de um site de receitas ou o texto diretamente.
+            Cole o link, o texto ou envie uma foto da receita.
           </DialogDescription>
         </DialogHeader>
 
@@ -128,6 +145,17 @@ export function ImportRecipeDialog({ onRecipeImported, onQuickSave }: ImportReci
               <FileText className="h-4 w-4" />
               Colar texto
             </button>
+            <button
+              onClick={() => { setMode("photo"); setErrorMessage(null); }}
+              className={`flex flex-1 items-center justify-center gap-2 rounded-md px-3 py-2 text-sm font-medium transition-all ${
+                mode === "photo"
+                  ? "bg-background text-foreground shadow-sm"
+                  : "text-muted-foreground hover:text-foreground"
+              }`}
+            >
+              <Camera className="h-4 w-4" />
+              Foto
+            </button>
           </div>
 
           {/* Input */}
@@ -145,6 +173,20 @@ export function ImportRecipeDialog({ onRecipeImported, onQuickSave }: ImportReci
               />
               <p className="text-xs text-muted-foreground">
                 Funciona com a maioria dos sites de receitas.
+              </p>
+            </div>
+          ) : mode === "photo" ? (
+            <div className="space-y-2">
+              <Label htmlFor="recipe-photo">Foto ou print da receita</Label>
+              <Input
+                id="recipe-photo"
+                type="file"
+                accept="image/*"
+                disabled={loading}
+                onChange={(e) => setPhoto(e.target.files?.[0] ?? null)}
+              />
+              <p className="text-xs text-muted-foreground">
+                Livro, caderno ou print de vídeo. Deixe o texto inteiro visível e bem iluminado.
               </p>
             </div>
           ) : (
