@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { RecipeImage } from "@/components/recipes/RecipeImage";
 import { Camera, ImagePlus, Loader2, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
@@ -57,7 +58,7 @@ export function RecipeImageField({ value, onChange, disabled }: Props) {
 
       {shown ? (
         <div className="relative overflow-hidden rounded-xl bg-secondary">
-          <img
+          <RecipeImage
             src={shown}
             alt="Foto da receita"
             className="h-56 w-full object-cover"

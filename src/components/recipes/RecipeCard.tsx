@@ -1,4 +1,5 @@
 import type { DragEvent } from "react";
+import { RecipeImage } from "@/components/recipes/RecipeImage";
 import { useNavigate } from "react-router-dom";
 import { motion } from "framer-motion";
 import {
@@ -81,14 +82,11 @@ export function RecipeCard({ recipe, index, folder }: RecipeCardProps) {
           <ChefHat className="h-16 w-16 text-primary/30" />
         </div>
         {recipe.imageUrl && (
-          <img
+          <RecipeImage
             src={recipe.imageUrl}
             alt={recipe.title}
             loading="lazy"
             className="absolute inset-0 h-full w-full object-cover"
-            onError={(e) => {
-              e.currentTarget.style.display = "none";
-            }}
           />
         )}
 

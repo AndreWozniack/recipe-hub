@@ -1,4 +1,5 @@
 import { useState, useEffect } from "react";
+import { RecipeImage } from "@/components/recipes/RecipeImage";
 import { useParams, useNavigate } from "react-router-dom";
 import {
   ArrowLeft,
@@ -286,13 +287,10 @@ export default function SharedRecipe() {
           </div>
 
           {recipe.imageUrl && (
-            <img
+            <RecipeImage
               src={recipe.imageUrl}
               alt={recipe.title}
               className="h-56 w-full rounded-2xl object-cover"
-              onError={(e) => {
-                e.currentTarget.style.display = "none";
-              }}
             />
           )}
 

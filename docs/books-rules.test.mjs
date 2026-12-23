@@ -83,5 +83,17 @@ await t("convite cancelado não vale", assertFails(db("zed").ref(`books/${B}/mem
 
 await t("dono exclui livro", assertSucceeds(owner.ref(`books/${B}`).remove()));
 await t("entrar em livro excluído via convite antigo falha", assertFails(db("zed").ref(`books/${B}/members/zed`).set({ role: "viewer", joinedAt: "x", inviteCode: "v1" })));
+// fotos das receitas
+const photo = "data:image/jpeg;base64,AAAA";
+const anon = env.unauthenticatedContext().database();
+await t("dono da foto grava", assertSucceeds(db("ana").ref("recipeImages/ana/p1").set(photo)));
+await t("qualquer um com o endereço vê a foto", assertSucceeds(anon.ref("recipeImages/ana/p1").get()));
+await t("ninguém lista as fotos de alguém", assertFails(db("eve").ref("recipeImages/ana").get()));
+await t("outro usuário NÃO sobrescreve", assertFails(db("eve").ref("recipeImages/ana/p1").set(photo)));
+await t("foto grande demais é recusada", assertFails(db("ana").ref("recipeImages/ana/p2").set(photo + "A".repeat(400000))));
+await t("conteúdo que não é JPEG é recusado", assertFails(db("ana").ref("recipeImages/ana/p3").set("<script>")));
+await t("objeto no lugar da foto é recusado", assertFails(db("ana").ref("recipeImages/ana/p4/x").set(photo)));
+await t("dono da foto apaga", assertSucceeds(db("ana").ref("recipeImages/ana/p1").remove()));
+
 console.log(`\n${pass} ok, ${fail} falhas`);
 await env.cleanup();

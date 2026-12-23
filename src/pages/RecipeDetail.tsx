@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
+import { RecipeImage } from "@/components/recipes/RecipeImage";
 import { useParams, useNavigate } from "react-router-dom";
 import { motion } from "framer-motion";
 import {
@@ -256,13 +257,10 @@ export default function RecipeDetail() {
               <ChefHat className="h-24 w-24 text-primary/30" />
             </div>
             {recipe.imageUrl && (
-              <img
+              <RecipeImage
                 src={recipe.imageUrl}
                 alt={recipe.title}
                 className="absolute inset-0 h-full w-full object-cover"
-                onError={(e) => {
-                  e.currentTarget.style.display = "none";
-                }}
               />
             )}
             <button

@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
+import { RecipeImage } from "@/components/recipes/RecipeImage";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { ArrowLeft, ChefHat, Clock, Loader2, LogOut, Plus, Search, Trash2, UserMinus } from "lucide-react";
 import { Header } from "@/components/layout/Header";
@@ -144,12 +145,11 @@ const BookDetail = () => {
                       <ChefHat className="h-12 w-12 text-primary/30" />
                     </div>
                     {recipe.imageUrl && (
-                      <img
+                      <RecipeImage
                         src={recipe.imageUrl}
                         alt={recipe.title}
                         loading="lazy"
                         className="absolute inset-0 h-full w-full object-cover"
-                        onError={(e) => (e.currentTarget.style.display = "none")}
                       />
                     )}
                   </div>

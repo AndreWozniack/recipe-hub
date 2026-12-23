@@ -1,5 +1,5 @@
 {
-  "_comment": "Blocos a MESCLAR nas regras atuais do Realtime Database (dentro de \"rules\"). Não substitua as regras existentes (users, sharedRecipes...).",
+  "_comment": "Blocos a MESCLAR nas regras atuais do Realtime Database (dentro de \"rules\"): livros compartilhados e fotos das receitas. Não substitua as regras existentes (users, sharedRecipes...).",
   "rules": {
     "books": {
       "$bookId": {
@@ -58,6 +58,15 @@
         ".read": "auth != null",
         ".write": "auth != null && ((newData.exists() && root.child('books/' + newData.child('bookId').val() + '/members/' + auth.uid + '/role').val() === 'owner') || (!newData.exists() && root.child('books/' + data.child('bookId').val() + '/members/' + auth.uid + '/role').val() === 'owner'))",
         ".validate": "newData.hasChildren(['bookId', 'bookName', 'role', 'expiresAt', 'createdBy']) && (newData.child('role').val() === 'editor' || newData.child('role').val() === 'viewer')"
+      }
+    },
+    "recipeImages": {
+      "$uid": {
+        "$imageId": {
+          ".read": true,
+          ".write": "auth != null && auth.uid === $uid",
+          ".validate": "newData.isString() && newData.val().length <= 400000 && newData.val().beginsWith('data:image/jpeg;base64,')"
+        }
       }
     }
   }
