@@ -25,6 +25,7 @@ import EditRecipe from "./pages/EditRecipe";
 import Landing from "./pages/Landing";
 import { MarketingPage } from "@/marketing/MarketingPage";
 import { PAGES } from "@/marketing/pages";
+import { hasSessionHint } from "@/lib/sessionHint";
 import { useAuth } from "@/auth/AuthContext";
 import CookRecipe from "./pages/CookRecipe";
 import Books from "./pages/Books";
@@ -48,6 +49,8 @@ const HomeRoute = () => {
   const { isAuthenticated, loading } = useAuth();
 
   if (loading) {
+    // Visitante vê a landing de imediato, igual à que já veio no HTML.
+    if (!hasSessionHint()) return <Landing />;
     return (
       <div className="flex min-h-screen items-center justify-center bg-background">
         <div className="h-12 w-12 animate-spin rounded-full border-b-2 border-primary" />

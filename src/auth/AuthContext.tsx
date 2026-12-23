@@ -8,6 +8,7 @@ import React, {
 import { AuthUser, AuthState, AuthConfig, IAuthProvider } from "./types";
 import { initializeAuth, getAuthProvider, isAuthInitialized } from "./index";
 import { clearOfflineData } from "@/lib/offlineCache";
+import { setSessionHint } from "@/lib/sessionHint";
 
 interface AuthContextType extends AuthState {
   signInWithGoogle: () => Promise<void>;
@@ -38,6 +39,7 @@ export function AuthProvider({ children, config }: AuthProviderProps) {
 
       // Set up auth state listener
       const unsubscribe = authProvider.onAuthStateChanged((authUser) => {
+        setSessionHint(!!authUser);
         setUser(authUser);
         setLoading(false);
       });
