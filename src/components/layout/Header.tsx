@@ -1,5 +1,5 @@
 import { Link, useLocation } from "react-router-dom";
-import { ChefHat, Plus, ShoppingCart, LogOut, User, Home, BookOpen } from "lucide-react";
+import { CalendarDays, ChefHat, Plus, ShoppingCart, LogOut, User, Home, BookOpen } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useRecipes } from "@/contexts/RecipeContext";
 import { useAuth } from "@/auth/AuthContext";
@@ -80,6 +80,18 @@ export function Header() {
             >
               <BookOpen className="h-4 w-4" />
               <span className="hidden sm:inline">Livros</span>
+            </Button>
+          </Link>
+
+          <Link to="/semana">
+            <Button
+              variant={location.pathname === "/semana" ? "default" : "ghost"}
+              size="sm"
+              className="gap-2"
+              aria-label="Plano da semana"
+            >
+              <CalendarDays className="h-4 w-4" />
+              <span className="hidden sm:inline">Semana</span>
             </Button>
           </Link>
 

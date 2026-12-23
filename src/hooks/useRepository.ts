@@ -1,5 +1,7 @@
 import { useState, useEffect, useCallback, useRef } from "react";
 import { loadOfflineData, saveOfflineData } from "@/lib/offlineCache";
+import type { PantryItem } from "@/data/repositories/types";
+import type { MealPlan } from "@/lib/mealPlan";
 import { Recipe, Ingredient, RecipeFolder } from "@/types/recipe";
 import { ExtraShoppingItem, getRepository, ShoppingListItem } from "@/data/repositories";
 import {
@@ -41,6 +43,8 @@ export function useRepository({ enabled = true, userId }: UseRepositoryOptions =
   const [folders, setFolders] = useState<RecipeFolder[]>([]);
   const [shoppingList, setShoppingList] = useState<ShoppingListItem[]>([]);
   const [extraItems, setExtraItems] = useState<ExtraShoppingItem[]>([]);
+  const [mealPlan, setMealPlan] = useState<MealPlan>({});
+  const [pantry, setPantry] = useState<PantryItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<Error | null>(null);
 
@@ -56,6 +60,8 @@ export function useRepository({ enabled = true, userId }: UseRepositoryOptions =
       setFolders([]);
       setShoppingList([]);
       setExtraItems([]);
+      setMealPlan({});
+      setPantry([]);
       setError(null);
       setLoading(false);
       return;
@@ -71,15 +77,23 @@ export function useRepository({ enabled = true, userId }: UseRepositoryOptions =
         setFolders(offline.folders);
         setShoppingList(offline.shoppingList);
         setExtraItems(offline.extraItems);
+        setMealPlan(offline.mealPlan ?? {});
+        setPantry(offline.pantry ?? []);
         loadedFor.current = userId!;
       }
       setLoading(!offline);
-      const [recipesData, foldersData, shoppingListData, extraItemsData] = await Promise.all([
+      const [recipesData, foldersData, shoppingListData, extraItemsData, mealPlanData, pantryData] = await Promise.all([
+        // plano e despensa não podem derrubar as receitas se falharem
+
         repository.getAll(),
         repository.getFolders(),
         repository.getShoppingList(),
         repository.getExtraItems(),
+        repository.getMealPlan().catch(() => offline?.mealPlan ?? {}),
+        repository.getPantry().catch(() => offline?.pantry ?? []),
       ]);
+      setMealPlan(mealPlanData);
+      setPantry(pantryData);
       setRecipes(recipesData.map(normalizeRecipe));
       setFolders(foldersData);
       setShoppingList(shoppingListData);
@@ -100,9 +114,9 @@ export function useRepository({ enabled = true, userId }: UseRepositoryOptions =
 
   useEffect(() => {
     if (userId && loadedFor.current === userId) {
-      saveOfflineData(userId, { recipes, folders, shoppingList, extraItems });
+      saveOfflineData(userId, { recipes, folders, shoppingList, extraItems, mealPlan, pantry });
     }
-  }, [userId, recipes, folders, shoppingList, extraItems]);
+  }, [userId, recipes, folders, shoppingList, extraItems, mealPlan, pantry]);
 
   const persistCookMode = useCallback(
     async (recipe: Recipe) => {
@@ -393,6 +407,50 @@ export function useRepository({ enabled = true, userId }: UseRepositoryOptions =
     [enabled, repository],
   );
 
+  const setShoppingRecipes = useCallback(
+    async (entries: ShoppingListItem[]) => {
+      if (!enabled) return;
+      await repository.setShoppingRecipes(entries);
+      setShoppingList((prev) => [
+        ...prev.filter((item) => !entries.some((e) => e.recipeId === item.recipeId)),
+        ...entries,
+      ]);
+    },
+    [enabled, repository],
+  );
+
+  const setMeal = useCallback(
+    async (key: string, recipeId: string | null) => {
+      if (!enabled) return;
+      await repository.setMeal(key, recipeId);
+      setMealPlan((prev) => {
+        const next = { ...prev };
+        if (recipeId) next[key] = recipeId;
+        else delete next[key];
+        return next;
+      });
+    },
+    [enabled, repository],
+  );
+
+  const addPantryItem = useCallback(
+    async (name: string) => {
+      if (!enabled) return;
+      const item = await repository.addPantryItem(name);
+      setPantry((prev) => [...prev, item]);
+    },
+    [enabled, repository],
+  );
+
+  const removePantryItem = useCallback(
+    async (id: string) => {
+      if (!enabled) return;
+      await repository.removePantryItem(id);
+      setPantry((prev) => prev.filter((item) => item.id !== id));
+    },
+    [enabled, repository],
+  );
+
   const getShoppingListIngredients = useCallback((): Ingredient[] => {
     return buildShoppingListIngredients(recipes, shoppingList);
   }, [recipes, shoppingList]);
@@ -403,6 +461,8 @@ export function useRepository({ enabled = true, userId }: UseRepositoryOptions =
     folders,
     shoppingList,
     extraItems,
+    mealPlan,
+    pantry,
     loading,
     error,
 
@@ -421,6 +481,10 @@ export function useRepository({ enabled = true, userId }: UseRepositoryOptions =
     clearShoppingList,
     addExtraItem,
     removeExtraItem,
+    setShoppingRecipes,
+    setMeal,
+    addPantryItem,
+    removePantryItem,
     getShoppingListIngredients,
 
     // Utility

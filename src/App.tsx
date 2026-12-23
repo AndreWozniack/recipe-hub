@@ -12,6 +12,7 @@ import { ErrorBoundary } from "@/components/ErrorBoundary";
 import Index from "./pages/Index";
 import NewRecipe from "./pages/NewRecipe";
 import ImportShared from "./pages/ImportShared";
+import MealPlanPage from "./pages/MealPlanPage";
 import ShoppingListPage from "./pages/ShoppingListPage";
 import RecipeDetail from "./pages/RecipeDetail";
 import SharedRecipe from "./pages/SharedRecipe";
@@ -66,6 +67,14 @@ const App = () => (
               <Routes>
               <Route path="/auth" element={<Auth />} />
               <Route path="/importar" element={<ImportShared />} />
+              <Route
+                path="/semana"
+                element={
+                  <ProtectedRoute>
+                    <MealPlanPage />
+                  </ProtectedRoute>
+                }
+              />
               <Route path="/compartilhar/:shareId" element={<SharedRecipe />} />
               <Route
                 path="/"

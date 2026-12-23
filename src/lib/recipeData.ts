@@ -36,9 +36,9 @@ export function buildShoppingListIngredients(
   shoppingList: ShoppingListItem[],
 ): Ingredient[] {
   const all: Ingredient[] = [];
-  shoppingList.forEach(({ recipeId }) => {
+  shoppingList.forEach(({ recipeId, times = 1 }) => {
     const recipe = recipes.find((item) => item.id === recipeId);
-    if (recipe) all.push(...recipe.ingredients);
+    if (recipe) for (let i = 0; i < times; i++) all.push(...recipe.ingredients);
   });
   return aggregateIngredients(all);
 }

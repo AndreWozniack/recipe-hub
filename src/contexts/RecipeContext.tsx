@@ -3,6 +3,8 @@ import { Recipe, Ingredient, RecipeFolder } from "@/types/recipe";
 import { useRepository } from "@/hooks/useRepository";
 import { ExtraShoppingItem, ShoppingListItem } from "@/data/repositories";
 import { useAuth } from "@/auth/AuthContext";
+import type { PantryItem } from "@/data/repositories/types";
+import type { MealPlan } from "@/lib/mealPlan";
 
 interface RecipeContextType {
   recipes: Recipe[];
@@ -30,6 +32,12 @@ interface RecipeContextType {
   addExtraItem: (text: string) => Promise<void>;
   removeExtraItem: (id: string) => Promise<void>;
   getShoppingListIngredients: () => Ingredient[];
+  setShoppingRecipes: (entries: ShoppingListItem[]) => Promise<void>;
+  mealPlan: MealPlan;
+  setMeal: (key: string, recipeId: string | null) => Promise<void>;
+  pantry: PantryItem[];
+  addPantryItem: (name: string) => Promise<void>;
+  removePantryItem: (id: string) => Promise<void>;
   refresh: () => Promise<void>;
 }
 

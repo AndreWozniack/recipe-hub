@@ -1,4 +1,5 @@
-import type { ExtraShoppingItem, ShoppingListItem } from "@/data/repositories";
+import type { ExtraShoppingItem, PantryItem, ShoppingListItem } from "@/data/repositories/types";
+import type { MealPlan } from "@/lib/mealPlan";
 import type { Recipe, RecipeFolder } from "@/types/recipe";
 
 export interface OfflineData {
@@ -6,6 +7,8 @@ export interface OfflineData {
   folders: RecipeFolder[];
   shoppingList: ShoppingListItem[];
   extraItems: ExtraShoppingItem[];
+  mealPlan?: MealPlan;
+  pantry?: PantryItem[];
 }
 
 const PREFIX = "hub-offline:";

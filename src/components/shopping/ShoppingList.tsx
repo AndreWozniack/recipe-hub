@@ -9,10 +9,13 @@ import {
   ArrowLeft,
   X,
   Plus,
+  MessageCircle,
+  Home,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { groupByAisle } from "@/lib/shoppingAggregate";
+import { splitByPantry } from "@/lib/mealPlan";
 import { Checkbox } from "@/components/ui/checkbox";
 import { useRecipes } from "@/contexts/RecipeContext";
 import { toast } from "sonner";
@@ -29,6 +32,9 @@ export function ShoppingList() {
     extraItems,
     addExtraItem,
     removeExtraItem,
+    pantry,
+    addPantryItem,
+    removePantryItem,
   } = useRecipes();
   const [newItem, setNewItem] = useState("");
 
@@ -45,8 +51,8 @@ export function ShoppingList() {
     }
   });
   const ingredients = useMemo(
-    () => getShoppingListIngredients(),
-    [getShoppingListIngredients],
+    () => splitByPantry(getShoppingListIngredients(), pantry).needed,
+    [getShoppingListIngredients, pantry],
   );
 
   const groups = useMemo(() => groupByAisle(ingredients), [ingredients]);
@@ -111,8 +117,8 @@ export function ShoppingList() {
     });
   };
 
-  const handleCopyList = async () => {
-    const listText = [
+  const buildListText = () =>
+    [
       ...groups.flatMap(({ aisle, items }) => [
         `${aisle}:`,
         ...items.map(
@@ -123,7 +129,12 @@ export function ShoppingList() {
       ...(extraItems.length ? ["Outros itens:", ...extraItems.map((i) => `- ${i.text}`)] : []),
     ].join("\n");
 
-    await navigator.clipboard.writeText(listText);
+  const handleWhatsApp = () => {
+    window.open(`https://wa.me/?text=${encodeURIComponent(buildListText())}`, "_blank", "noopener");
+  };
+
+  const handleCopyList = async () => {
+    await navigator.clipboard.writeText(buildListText());
     toast.success("Lista copiada para a área de transferência!");
   };
 
@@ -218,7 +229,10 @@ export function ShoppingList() {
                 exit={{ opacity: 0, scale: 0.8 }}
                 className="flex items-center gap-2 rounded-full bg-secondary px-4 py-2 text-sm"
               >
-                <span>{item.recipeName}</span>
+                <span>
+                  {item.recipeName}
+                  {(item.times ?? 1) > 1 && ` ×${item.times}`}
+                </span>
                 <button
                   onClick={() => void removeFromShoppingList(item.recipeId)}
                   className="rounded-full p-0.5 hover:bg-muted"
@@ -246,6 +260,11 @@ export function ShoppingList() {
             >
               <Copy className="h-4 w-4" />
               Copiar
+            </Button>
+            <Button variant="ghost" size="sm" onClick={handleWhatsApp} className="gap-2">
+              <MessageCircle className="h-4 w-4" />
+              <span className="hidden sm:inline">WhatsApp</span>
+              <span className="sr-only sm:hidden">WhatsApp</span>
             </Button>
             <Button
               variant="ghost"
@@ -298,6 +317,16 @@ export function ShoppingList() {
                           {ingredient.name}
                         </label>
                         {isChecked && <Check className="h-4 w-4 text-accent" />}
+                        <button
+                          onClick={() =>
+                            void addPantryItem(ingredient.name).catch(() => toast.error("Erro ao salvar na despensa"))
+                          }
+                          aria-label={`Já tenho ${ingredient.name} em casa`}
+                          title="Já tenho em casa"
+                          className="rounded-full p-1 text-muted-foreground hover:bg-muted"
+                        >
+                          <Home className="h-3.5 w-3.5" />
+                        </button>
                       </motion.div>
                     );
                   })}
@@ -343,6 +372,25 @@ export function ShoppingList() {
 
         <div className="mt-4 border-t border-border pt-4">{addItemForm}</div>
       </div>
+
+      {pantry.length > 0 && (
+        <div className="rounded-2xl bg-card p-6 shadow-card">
+          <h2 className="font-display text-lg font-semibold text-foreground">Já tenho em casa</h2>
+          <p className="text-sm text-muted-foreground">Não entram na lista. Toque para voltar a comprar.</p>
+          <div className="mt-3 flex flex-wrap gap-2">
+            {pantry.map((item) => (
+              <button
+                key={item.id}
+                onClick={() => void removePantryItem(item.id)}
+                className="flex items-center gap-2 rounded-full bg-secondary px-4 py-2 text-sm"
+              >
+                {item.name}
+                <X className="h-3.5 w-3.5" />
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
 
       {/* Progress */}
       <div className="rounded-2xl bg-card p-6 shadow-card">
