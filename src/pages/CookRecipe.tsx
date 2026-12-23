@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { useNavigate, useParams } from "react-router-dom";
+import { useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { motion } from "framer-motion";
 import {
   ArrowLeft,
@@ -13,6 +13,7 @@ import {
   Lightbulb,
   Loader2,
   BookOpen,
+  Timer,
 } from "lucide-react";
 import { Header } from "@/components/layout/Header";
 import { Button } from "@/components/ui/button";
@@ -26,6 +27,10 @@ import {
   parseInstructionSteps,
 } from "@/lib/recipeCooking";
 import { generateStructuredCookMode } from "@/lib/recipeCookAI";
+import { stepDurations } from "@/lib/stepTimers";
+import { useCookTimers } from "@/hooks/useCookTimers";
+import { useWakeLock } from "@/hooks/useWakeLock";
+import { CookTimers } from "@/components/recipes/CookTimers";
 import { toast } from "sonner";
 
 export default function CookRecipe() {
@@ -35,7 +40,12 @@ export default function CookRecipe() {
   const recipe = useMemo(() => recipes.find((item) => item.id === id), [id, recipes]);
   const [hasStarted, setHasStarted] = useState(false);
   const [currentStepIndex, setCurrentStepIndex] = useState(0);
-  const [targetServings, setTargetServings] = useState<number | string>("");
+  const [searchParams] = useSearchParams();
+  const [targetServings, setTargetServings] = useState<number | string>(
+    () => searchParams.get("porcoes") ?? "",
+  );
+  const { timers, now, start: startTimer, remove: removeTimer } = useCookTimers();
+  useWakeLock(hasStarted);
   const [steps, setSteps] = useState<CookModeStep[]>([]);
   const [cookSummary, setCookSummary] = useState("");
   const [cookModeLoading, setCookModeLoading] = useState(true);
@@ -453,6 +463,7 @@ export default function CookRecipe() {
               </div>
             ) : (
               <div className="space-y-5">
+                <CookTimers timers={timers} now={now} onRemove={removeTimer} />
                 <div className="rounded-[30px] border border-border/70 bg-card/95 p-8 shadow-card">
                   <p className="text-sm uppercase tracking-[0.24em] text-muted-foreground">
                     Etapa atual
@@ -467,6 +478,25 @@ export default function CookRecipe() {
                     <p className="mt-4 text-sm text-muted-foreground">
                       Cerca de {currentStep.estimatedMinutes} min nesta etapa
                     </p>
+                  )}
+                  {currentStep && (
+                    <div className="mt-4 flex flex-wrap gap-2">
+                      {stepDurations(currentStep.instruction, currentStep.estimatedMinutes).map(
+                        (duration, index) => (
+                          <Button
+                            key={`${currentStep.id}-${index}`}
+                            variant="outline"
+                            className="gap-2"
+                            onClick={() =>
+                              startTimer(`Passo ${currentStepIndex + 1}`, duration.seconds)
+                            }
+                          >
+                            <Timer className="h-4 w-4" />
+                            Iniciar {duration.label}
+                          </Button>
+                        ),
+                      )}
+                    </div>
                   )}
                   {!!currentStep?.ingredients?.length && (
                     <div className="mt-5 flex flex-wrap gap-2">

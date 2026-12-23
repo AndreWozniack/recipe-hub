@@ -32,7 +32,15 @@ describe("scaleIngredientQuantity", () => {
   it("recalcula quantidades numericas simples", () => {
     expect(scaleIngredientQuantity("2", 1.5)).toBe("3");
     expect(scaleIngredientQuantity("1,5", 2)).toBe("3");
-    expect(scaleIngredientQuantity("2-3", 2)).toBe("4-3");
+    expect(scaleIngredientQuantity("2-3", 2)).toBe("4-6");
+  });
+
+  it("entende frações", () => {
+    expect(scaleIngredientQuantity("1/2", 2)).toBe("1");
+    expect(scaleIngredientQuantity("1 1/2", 2)).toBe("3");
+    expect(scaleIngredientQuantity("½", 3)).toBe("1,5");
+    expect(scaleIngredientQuantity("1½", 2)).toBe("3");
+    expect(scaleIngredientQuantity("1/2", 1)).toBe("1/2");
   });
 
   it("preserva textos sem numeros", () => {

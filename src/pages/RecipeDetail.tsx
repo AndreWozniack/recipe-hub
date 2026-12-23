@@ -1,4 +1,4 @@
-import { useMemo } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useParams, useNavigate } from "react-router-dom";
 import { motion } from "framer-motion";
 import {
@@ -14,6 +14,8 @@ import {
   Download,
   PlayCircle,
   MoreVertical,
+  Minus,
+  Plus,
   Share2,
   BookOpen,
 } from "lucide-react";
@@ -33,6 +35,7 @@ import { toast } from "sonner";
 import { cn } from "@/lib/utils";
 import { exportRecipeToPDF } from "@/lib/exportPDF";
 import { Header } from "@/components/layout/Header";
+import { buildCookModeIngredients } from "@/lib/recipeCooking";
 
 export default function RecipeDetail() {
   const { id } = useParams<{ id: string }>();
@@ -56,6 +59,10 @@ export default function RecipeDetail() {
     recipeIndex >= 0 && recipeIndex < recipes.length - 1
       ? recipes[recipeIndex + 1]
       : null;
+
+  // Porções escolhidas só valem para a receita aberta.
+  const [chosenServings, setChosenServings] = useState<number | null>(null);
+  useEffect(() => setChosenServings(null), [id]);
 
   if (loading) {
     return (
@@ -86,6 +93,16 @@ export default function RecipeDetail() {
   const categoryLabels = (recipe.categories ?? [])
     .map((catId) => CATEGORIES.find((category) => category.id === catId))
     .filter(Boolean);
+
+  const servings = chosenServings ?? recipe.servings;
+  const ingredients = buildCookModeIngredients(
+    recipe.ingredients ?? [],
+    recipe.servings && servings ? servings / recipe.servings : 1,
+  );
+  const cookPath =
+    servings && servings !== recipe.servings
+      ? `/receita/${recipe.id}/fazer?porcoes=${servings}`
+      : `/receita/${recipe.id}/fazer`;
 
   const handleExportPDF = () => {
     exportRecipeToPDF(recipe);
@@ -134,7 +151,7 @@ export default function RecipeDetail() {
               <Button
                 size="sm"
                 className="gap-2"
-                onClick={() => navigate(`/receita/${recipe.id}/fazer`)}
+                onClick={() => navigate(cookPath)}
               >
                 <PlayCircle className="h-4 w-4" />
                 <span>Fazer receita</span>
@@ -287,10 +304,29 @@ export default function RecipeDetail() {
                 {recipe.prepTime} min
               </span>
             )}
-            {recipe.servings && (
-              <span className="flex items-center gap-2 rounded-full bg-secondary px-4 py-2">
+            {!!recipe.servings && !!servings && (
+              <span className="flex items-center gap-2 rounded-full bg-secondary px-2 py-1">
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  className="h-7 w-7 rounded-full"
+                  aria-label="Diminuir porções"
+                  disabled={servings <= 1}
+                  onClick={() => setChosenServings(servings - 1)}
+                >
+                  <Minus className="h-4 w-4" />
+                </Button>
                 <Users className="h-4 w-4" />
-                {recipe.servings} porções
+                {servings} porções
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  className="h-7 w-7 rounded-full"
+                  aria-label="Aumentar porções"
+                  onClick={() => setChosenServings(servings + 1)}
+                >
+                  <Plus className="h-4 w-4" />
+                </Button>
               </span>
             )}
             {recipe.difficulty && (
@@ -318,7 +354,7 @@ export default function RecipeDetail() {
                 Ingredientes
               </h2>
               <ul className="space-y-2">
-                {(recipe.ingredients ?? []).map((ingredient) => (
+                {ingredients.map((ingredient) => (
                   <li
                     key={ingredient.id}
                     className="flex items-center gap-2 text-foreground"

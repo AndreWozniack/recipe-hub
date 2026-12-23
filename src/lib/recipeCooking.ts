@@ -1,4 +1,5 @@
 import { Ingredient, Recipe } from "@/types/recipe";
+import { formatQuantity, parseQuantity } from "@/lib/shoppingAggregate";
 
 export interface RecipeStep {
   id: string;
@@ -10,7 +11,8 @@ export interface RecipeStep {
   tips?: string[];
 }
 
-const NUMBER_PATTERN = /(\d+(?:[.,]\d+)?)/;
+// Inteiro misto, fração, fração unicode ou decimal.
+const QUANTITY_PATTERN = /\d+\s+\d+\/\d+|\d+\/\d+|(?:\d+\s*)?[½¼¾⅓⅔⅛]|\d+(?:[.,]\d+)?/g;
 
 export function parseInstructionSteps(instructions: string): RecipeStep[] {
   const normalized = instructions
@@ -49,31 +51,12 @@ export function scaleIngredientQuantity(
   multiplier: number,
 ): string {
   const trimmed = quantity.trim();
+  if (multiplier === 1) return trimmed;
 
-  if (!trimmed) {
-    return "";
-  }
-
-  const match = trimmed.match(NUMBER_PATTERN);
-  if (!match || !match[1]) {
-    return trimmed;
-  }
-
-  const numericValue = Number.parseFloat(match[1].replace(",", "."));
-  if (!Number.isFinite(numericValue)) {
-    return trimmed;
-  }
-
-  const scaled = formatScaledNumber(numericValue * multiplier);
-  return trimmed.replace(match[1], scaled);
-}
-
-function formatScaledNumber(value: number): string {
-  if (Number.isInteger(value)) {
-    return String(value);
-  }
-
-  return value.toFixed(2).replace(/\.?0+$/, "").replace(".", ",");
+  return trimmed.replace(QUANTITY_PATTERN, (token) => {
+    const value = parseQuantity(token);
+    return value === null ? token : formatQuantity(value * multiplier);
+  });
 }
 
 export function buildCookModeIngredients(
