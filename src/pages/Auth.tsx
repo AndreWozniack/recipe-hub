@@ -23,6 +23,7 @@ import {
   ClipboardList,
 } from "lucide-react";
 import { Link } from "react-router-dom";
+import { LegalLinks } from "@/components/LegalLinks";
 
 export default function Auth() {
   const navigate = useNavigate();
@@ -372,6 +373,7 @@ export default function Auth() {
             Ideal para uso pessoal, famílias, creators de culinária e pequenos
             negócios que querem organizar receitas de forma profissional.
           </div>
+          <LegalLinks />
         </CardContent>
         </Card>
       </div>

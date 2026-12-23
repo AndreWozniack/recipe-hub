@@ -23,6 +23,11 @@ import NotFound from "./pages/NotFound";
 import UserProfile from "./pages/UserProfile";
 import EditRecipe from "./pages/EditRecipe";
 import Landing from "./pages/Landing";
+import { MarketingPage } from "@/marketing/MarketingPage";
+import { PAGES } from "@/marketing/pages";
+import { hasSessionHint } from "@/lib/sessionHint";
+import Legal from "./pages/Legal";
+import { REFUND, TERMS } from "@/content/legal";
 import { useAuth } from "@/auth/AuthContext";
 import CookRecipe from "./pages/CookRecipe";
 import Books from "./pages/Books";
@@ -46,6 +51,8 @@ const HomeRoute = () => {
   const { isAuthenticated, loading } = useAuth();
 
   if (loading) {
+    // Visitante vê a landing de imediato, igual à que já veio no HTML.
+    if (!hasSessionHint()) return <Landing />;
     return (
       <div className="flex min-h-screen items-center justify-center bg-background">
         <div className="h-12 w-12 animate-spin rounded-full border-b-2 border-primary" />
@@ -75,6 +82,12 @@ const App = () => (
             <BrowserRouter>
               <Routes>
               <Route path="/auth" element={<Auth />} />
+              {PAGES.slice(1).map((page) => (
+                <Route key={page.path} path={page.path} element={<MarketingPage page={page} />} />
+              ))}
+              {[TERMS, REFUND].map((doc) => (
+                <Route key={doc.path} path={doc.path} element={<Legal doc={doc} />} />
+              ))}
               <Route
                 path="/admin"
                 element={
