@@ -563,6 +563,7 @@ export class FirebaseRepository implements IRecipeRepository {
         servings: recipe.servings,
         difficulty: recipe.difficulty,
         imageUrl: recipe.imageUrl,
+        tags: recipe.tags,
         cookMode: recipe.cookMode || null,
       });
 

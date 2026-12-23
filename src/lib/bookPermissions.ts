@@ -31,6 +31,7 @@ export function toBookRecipePayload(recipe: RecipeInput | Recipe): RecipeInput {
     servings: recipe.servings,
     difficulty: recipe.difficulty,
     imageUrl: recipe.imageUrl,
+    tags: recipe.tags,
     cookMode: recipe.cookMode ?? null,
     isFavorite: false,
     folderId: null,

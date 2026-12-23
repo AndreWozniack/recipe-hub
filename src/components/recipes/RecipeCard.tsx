@@ -178,6 +178,16 @@ export function RecipeCard({ recipe, index, folder }: RecipeCardProps) {
           )}
         </div>
 
+        {!!recipe.tags?.length && (
+          <div className="mt-2 flex flex-wrap gap-1">
+            {recipe.tags.map((tag) => (
+              <span key={tag} className="text-xs text-primary">
+                #{tag}
+              </span>
+            ))}
+          </div>
+        )}
+
         {/* Actions */}
         <div className="mt-4">
           <Button

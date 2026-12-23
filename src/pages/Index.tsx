@@ -16,6 +16,7 @@ import { Header } from "@/components/layout/Header";
 import { CategoryFilter } from "@/components/recipes/CategoryFilter";
 import { RecipeCard } from "@/components/recipes/RecipeCard";
 import { ImportSharedRecipeDialog } from "@/components/recipes/ImportSharedRecipeDialog";
+import { matchesQuery, SORT_LABELS, SortOrder, sortRecipes, withinTime } from "@/lib/recipeSearch";
 import { ImportRecipeDialog } from "@/components/recipes/ImportRecipeDialog";
 import { clearPendingShare, readPendingShare } from "@/lib/shareTarget";
 import { Input } from "@/components/ui/input";
@@ -66,6 +67,8 @@ const Index = () => {
     });
   };
   const [searchQuery, setSearchQuery] = useState("");
+  const [maxTime, setMaxTime] = useState<number | null>(null);
+  const [sortOrder, setSortOrder] = useState<SortOrder>("recent");
   const [shared] = useState(readPendingShare);
   useEffect(clearPendingShare, []);
   const [selectedCategories, setSelectedCategories] = useState<Category[]>([]);
@@ -76,12 +79,8 @@ const Index = () => {
   const [folderSheetOpen, setFolderSheetOpen] = useState(false);
 
   const filteredRecipes = useMemo(() => {
-    return recipes.filter((recipe) => {
-      // Search filter
-      const matchesSearch =
-        searchQuery === "" ||
-        recipe.title.toLowerCase().includes(searchQuery.toLowerCase()) ||
-        recipe.description?.toLowerCase().includes(searchQuery.toLowerCase());
+    const filtered = recipes.filter((recipe) => {
+      const matchesSearch = matchesQuery(recipe, searchQuery) && withinTime(recipe, maxTime);
 
       // Category filter
       const matchesCategory =
@@ -102,7 +101,8 @@ const Index = () => {
         matchesSearch && matchesCategory && matchesFavorites && matchesFolder
       );
     });
-  }, [recipes, searchQuery, selectedCategories, showFavorites, selectedFolder]);
+    return sortRecipes(filtered, sortOrder);
+  }, [recipes, searchQuery, selectedCategories, showFavorites, selectedFolder, maxTime, sortOrder]);
 
   const folderCounts = useMemo(() => {
     const counts = new Map<string, number>();
@@ -442,7 +442,7 @@ const Index = () => {
                   <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
                   <Input
                     type="search"
-                    placeholder="Buscar receitas..."
+                    placeholder="Buscar por nome, ingrediente ou tag..."
                     value={searchQuery}
                     onChange={(e) => setSearchQuery(e.target.value)}
                     className="pl-10"
@@ -472,6 +472,32 @@ const Index = () => {
                 />
 
                 <ImportSharedRecipeDialog />
+              </div>
+
+              <div className="flex flex-wrap items-center gap-2 text-sm">
+                <select
+                  aria-label="Ordenar"
+                  className="rounded-md border border-input bg-background px-3 py-2"
+                  value={sortOrder}
+                  onChange={(e) => setSortOrder(e.target.value as SortOrder)}
+                >
+                  {Object.entries(SORT_LABELS).map(([value, label]) => (
+                    <option key={value} value={value}>
+                      {label}
+                    </option>
+                  ))}
+                </select>
+                <select
+                  aria-label="Tempo de preparo"
+                  className="rounded-md border border-input bg-background px-3 py-2"
+                  value={maxTime ?? ""}
+                  onChange={(e) => setMaxTime(e.target.value ? Number(e.target.value) : null)}
+                >
+                  <option value="">Qualquer tempo</option>
+                  <option value="15">Até 15 min</option>
+                  <option value="30">Até 30 min</option>
+                  <option value="60">Até 1 hora</option>
+                </select>
               </div>
 
               <CategoryFilter

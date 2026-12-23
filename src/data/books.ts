@@ -272,7 +272,7 @@ export async function updateBookRecipe(bookId: string, recipeId: string, updates
     const payload = clean({ ...toBookRecipePayload(updates), updatedAt: new Date().toISOString() });
     // update() preserva createdAt/addedBy; campos removidos precisam ser nulos para sumir.
     const full: Record<string, unknown> = { ...payload };
-    for (const key of ["description", "steps", "prepTime", "servings", "difficulty", "imageUrl"]) {
+    for (const key of ["description", "steps", "prepTime", "servings", "difficulty", "imageUrl", "tags"]) {
       if (!(key in payload)) full[key] = null;
     }
     await update(bookRef(bookId, `recipes/${recipeId}`), full);

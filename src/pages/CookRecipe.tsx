@@ -551,7 +551,14 @@ export default function CookRecipe() {
                     ) : (
                       <Button
                         className="gap-2"
-                        onClick={() => navigate(`/receita/${recipe.id}`)}
+                        onClick={() => {
+                          // Sai antes de gravar, para a tela não recarregar o preparo.
+                          navigate(`/receita/${recipe.id}`);
+                          void updateRecipe(recipe.id, {
+                            cookedCount: (recipe.cookedCount ?? 0) + 1,
+                            lastCookedAt: new Date().toISOString(),
+                          }).catch(() => toast.error("Não consegui registrar o preparo"));
+                        }}
                       >
                         <CheckCircle2 className="h-4 w-4" />
                         Finalizar preparo

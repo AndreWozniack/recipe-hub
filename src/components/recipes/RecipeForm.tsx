@@ -29,6 +29,7 @@ import {
   DIFFICULTY_LABELS,
 } from "@/types/recipe";
 import { convertTextToSteps } from "@/lib/recipeAI";
+import { parseTags } from "@/lib/recipeSearch";
 import { toast } from "sonner";
 
 type RecipeDraft = Omit<Recipe, "id" | "createdAt">;
@@ -93,6 +94,7 @@ export function RecipeForm({
   const [servings, setServings] = useState("");
   const [difficulty, setDifficulty] = useState<Difficulty | "">("");
   const [isFavorite, setIsFavorite] = useState(false);
+  const [tagsText, setTagsText] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [image, setImage] = useState<RecipeImageValue>({});
 
@@ -104,6 +106,7 @@ export function RecipeForm({
     setServings(initialRecipe?.servings?.toString() || "");
     setDifficulty(initialRecipe?.difficulty || "");
     setIsFavorite(initialRecipe?.isFavorite || false);
+    setTagsText((initialRecipe?.tags ?? []).join(", "));
     setImage({ url: initialRecipe?.imageUrl });
     setIngredients(
       initialRecipe?.ingredients?.length
@@ -287,6 +290,7 @@ export function RecipeForm({
         difficulty: difficulty || undefined,
         isFavorite,
         imageUrl,
+        tags: parseTags(tagsText),
       });
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "Erro ao salvar receita. Tente novamente.");
@@ -568,6 +572,17 @@ export function RecipeForm({
             </SelectContent>
           </Select>
         </div>
+      </div>
+
+      <div className="space-y-2 rounded-2xl bg-card p-6 shadow-card">
+        <Label htmlFor="tags">Tags</Label>
+        <Input
+          id="tags"
+          placeholder="natal, sem glúten, marmita"
+          value={tagsText}
+          onChange={(e) => setTagsText(e.target.value)}
+        />
+        <p className="text-xs text-muted-foreground">Separe por vírgula.</p>
       </div>
 
       <div className="flex items-center justify-between rounded-2xl bg-card p-6 shadow-card">

@@ -12,6 +12,7 @@ export const normalizeRecipe = (recipe: Recipe): Recipe => ({
   instructions: recipe.instructions || "",
   steps: Array.isArray(recipe.steps) ? recipe.steps.filter((s) => s?.trim()) : undefined,
   isFavorite: Boolean(recipe.isFavorite),
+  tags: Array.isArray(recipe.tags) ? recipe.tags : [],
   cookMode:
     recipe.cookMode &&
     Array.isArray(recipe.cookMode.steps) &&

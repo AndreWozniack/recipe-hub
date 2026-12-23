@@ -35,6 +35,7 @@ import { toast } from "sonner";
 import { cn } from "@/lib/utils";
 import { exportRecipeToPDF } from "@/lib/exportPDF";
 import { Header } from "@/components/layout/Header";
+import { RecipeJournal } from "@/components/recipes/RecipeJournal";
 import { buildCookModeIngredients } from "@/lib/recipeCooking";
 
 export default function RecipeDetail() {
@@ -47,6 +48,7 @@ export default function RecipeDetail() {
     toggleFavorite,
     addToShoppingList,
     shoppingList,
+    updateRecipe,
   } = useRecipes();
 
   const recipeIndex = useMemo(
@@ -392,6 +394,11 @@ export default function RecipeDetail() {
               )}
             </div>
           </div>
+          <RecipeJournal
+            key={recipe.id}
+            recipe={recipe}
+            onUpdate={(updates) => updateRecipe(recipe.id, updates)}
+          />
         </motion.div>
       </div>
     </div>
