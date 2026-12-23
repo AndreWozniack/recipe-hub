@@ -17,6 +17,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { parseRecipeWithAI, parseRecipeFromUrl, parseRecipeFromPhoto, AIRecipeResponse } from "@/lib/recipeAI";
+import { QuotaError } from "@/lib/aiError";
 import { toast } from "sonner";
 
 interface ImportRecipeDialogProps {
@@ -90,7 +91,12 @@ export function ImportRecipeDialog({ onRecipeImported, onQuickSave, shared }: Im
       const message =
         error instanceof Error ? error.message : "Erro ao importar receita. Tente novamente.";
       setErrorMessage(message);
-      toast.error(message);
+      toast.error(
+        message,
+        error instanceof QuotaError
+          ? { action: { label: "Ver plano", onClick: () => navigate("/perfil") } }
+          : undefined,
+      );
     } finally {
       toast.dismiss(toastId);
       setLoading(false);
