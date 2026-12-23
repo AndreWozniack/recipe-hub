@@ -1,0 +1,145 @@
+import { Document, Image, Link, Page, StyleSheet, Text, View, pdf } from "@react-pdf/renderer";
+import { PdfRecipe } from "@/lib/pdf/content";
+import { PdfOptions } from "@/lib/pdf/options";
+
+const ACCENT = "#c2551f";
+const INK = "#2b2420";
+const MUTED = "#7a6e66";
+
+const styles = StyleSheet.create({
+  page: { paddingTop: 48, paddingBottom: 56, paddingHorizontal: 52, fontFamily: "Helvetica", color: INK },
+  cover: { justifyContent: "center", alignItems: "center", padding: 60 },
+  coverTitle: { fontFamily: "Times-Bold", fontSize: 40, textAlign: "center" },
+  rule: { width: 80, height: 2, backgroundColor: ACCENT, marginVertical: 18 },
+  coverInfo: { fontSize: 12, color: MUTED },
+  heading: { fontFamily: "Times-Bold", fontSize: 24, marginBottom: 14 },
+  indexRow: { flexDirection: "row", justifyContent: "space-between", paddingVertical: 6, borderBottomWidth: 0.5, borderBottomColor: "#e5ddd6" },
+  indexLink: { color: INK, textDecoration: "none", flex: 1, paddingRight: 12 },
+  title: { fontFamily: "Times-Bold", fontSize: 28, lineHeight: 1.2 },
+  description: { fontFamily: "Times-Italic", color: MUTED, marginTop: 6, lineHeight: 1.4 },
+  meta: { color: ACCENT, marginTop: 8 },
+  photo: { width: "100%", height: 220, objectFit: "cover", borderRadius: 6, marginTop: 14 },
+  section: { fontFamily: "Times-Bold", fontSize: 16, color: ACCENT, marginTop: 20, marginBottom: 8, borderBottomWidth: 1, borderBottomColor: ACCENT, paddingBottom: 3 },
+  ingredients: { flexDirection: "row", flexWrap: "wrap" },
+  ingredient: { width: "50%", flexDirection: "row", paddingVertical: 2, paddingRight: 10 },
+  bullet: { width: 12, color: ACCENT },
+  step: { flexDirection: "row", marginBottom: 8 },
+  stepNumber: { width: 22, fontFamily: "Times-Bold", color: ACCENT },
+  grow: { flex: 1, lineHeight: 1.45 },
+  footer: { position: "absolute", bottom: 24, left: 52, right: 52, flexDirection: "row", justifyContent: "space-between", fontSize: 8, color: MUTED },
+});
+
+type Pages = Record<string, number>;
+
+interface Props {
+  recipes: PdfRecipe[];
+  title: string;
+  options: PdfOptions;
+  pages: Pages;
+  onPage: (id: string, page: number) => void;
+}
+
+function Footer({ title }: { title: string }) {
+  return (
+    <View style={styles.footer} fixed>
+      <Text>{title}</Text>
+      <Text render={({ pageNumber }) => `${pageNumber}`} />
+    </View>
+  );
+}
+
+function RecipeBookDocument({ recipes, title, options, pages, onPage }: Props) {
+  const withCover = options.cover && recipes.length > 1;
+  const fontSize = options.largeText ? 13 : 11;
+  const page = [styles.page, { fontSize }];
+
+  return (
+    <Document title={title}>
+      {withCover && (
+        <Page size="A4" style={styles.cover}>
+          <Text style={styles.coverTitle}>{title}</Text>
+          <View style={styles.rule} />
+          <Text style={styles.coverInfo}>
+            {recipes.length} receitas • {new Date().toLocaleDateString("pt-BR")}
+          </Text>
+        </Page>
+      )}
+
+      {withCover && (
+        <Page size="A4" style={page}>
+          <Text style={styles.heading}>Índice</Text>
+          {recipes.map((recipe) => (
+            <View key={recipe.id} style={styles.indexRow} wrap={false}>
+              <Link src={`#${recipe.id}`} style={styles.indexLink}>
+                {recipe.title}
+              </Link>
+              <Text>{pages[recipe.id] ?? " "}</Text>
+            </View>
+          ))}
+          <Footer title={title} />
+        </Page>
+      )}
+
+      {recipes.map((recipe) => (
+        <Page key={recipe.id} size="A4" style={page} id={recipe.id}>
+          {/* Anota em que página a receita começa, para o índice. */}
+          <Text render={({ pageNumber }) => (pageNumber && onPage(recipe.id, pageNumber), "")} />
+          <Text style={styles.title}>{recipe.title}</Text>
+          {recipe.description && <Text style={styles.description}>{recipe.description}</Text>}
+          {recipe.meta !== "" && <Text style={styles.meta}>{recipe.meta}</Text>}
+          {recipe.image && <Image src={recipe.image} style={styles.photo} />}
+
+          {recipe.ingredients.length > 0 && (
+            <View>
+              <Text style={styles.section} minPresenceAhead={40}>Ingredientes</Text>
+              <View style={styles.ingredients}>
+                {recipe.ingredients.map((ingredient, i) => (
+                  <View key={i} style={styles.ingredient} wrap={false}>
+                    <Text style={styles.bullet}>•</Text>
+                    <Text style={styles.grow}>{ingredient}</Text>
+                  </View>
+                ))}
+              </View>
+            </View>
+          )}
+
+          {recipe.steps.length > 0 && (
+            <View>
+              <Text style={styles.section} minPresenceAhead={60}>Modo de preparo</Text>
+              {recipe.steps.map((step, i) => (
+                <View key={i} style={styles.step} wrap={false}>
+                  <Text style={styles.stepNumber}>{i + 1}.</Text>
+                  <Text style={styles.grow}>{step}</Text>
+                </View>
+              ))}
+            </View>
+          )}
+
+          {recipe.notes && (
+            <View>
+              <Text style={styles.section} minPresenceAhead={40}>Minhas notas</Text>
+              <Text style={styles.grow}>{recipe.notes}</Text>
+            </View>
+          )}
+          {recipe.tags.length > 0 && <Text style={styles.meta}>{recipe.tags.join("  •  ")}</Text>}
+
+          <Footer title={title} />
+        </Page>
+      ))}
+    </Document>
+  );
+}
+
+/** Desenha duas vezes quando há índice: a primeira só descobre as páginas. */
+export async function renderRecipeBook(recipes: PdfRecipe[], title: string, options: PdfOptions) {
+  const pages: Pages = {};
+  const onPage = (id: string, page: number) => {
+    pages[id] ??= page;
+  };
+  const draw = (known: Pages) =>
+    pdf(<RecipeBookDocument recipes={recipes} title={title} options={options} pages={known} onPage={onPage} />).toBlob();
+
+  let blob = await draw({});
+  if (options.cover && recipes.length > 1) blob = await draw({ ...pages });
+  return { blob, pages };
+}
