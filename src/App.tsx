@@ -26,6 +26,8 @@ import Landing from "./pages/Landing";
 import { MarketingPage } from "@/marketing/MarketingPage";
 import { PAGES } from "@/marketing/pages";
 import { hasSessionHint } from "@/lib/sessionHint";
+import Legal from "./pages/Legal";
+import { REFUND, TERMS } from "@/content/legal";
 import { useAuth } from "@/auth/AuthContext";
 import CookRecipe from "./pages/CookRecipe";
 import Books from "./pages/Books";
@@ -82,6 +84,9 @@ const App = () => (
               <Route path="/auth" element={<Auth />} />
               {PAGES.slice(1).map((page) => (
                 <Route key={page.path} path={page.path} element={<MarketingPage page={page} />} />
+              ))}
+              {[TERMS, REFUND].map((doc) => (
+                <Route key={doc.path} path={doc.path} element={<Legal doc={doc} />} />
               ))}
               <Route
                 path="/admin"

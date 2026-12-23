@@ -3,6 +3,7 @@ import { Link } from "react-router-dom";
 import { ArrowDown, ChefHat } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { PAGES, MarketingPageData } from "./pages";
+import { LegalLinks } from "@/components/LegalLinks";
 
 const EXTRAS = [
   ["Livros em família", "Monte um livro em conjunto e convide quem cozinha com você."],
@@ -147,6 +148,7 @@ export function MarketingPage({ page }: { page: MarketingPageData }) {
             </Link>
           ))}
         </nav>
+        <LegalLinks className="pb-6" />
       </footer>
     </div>
   );
