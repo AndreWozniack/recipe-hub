@@ -19,6 +19,8 @@ import { Label } from "@/components/ui/label";
 import { parseRecipeWithAI, parseRecipeFromUrl, parseRecipeFromPhoto, AIRecipeResponse } from "@/lib/recipeAI";
 import { QuotaError } from "@/lib/aiError";
 import { toast } from "sonner";
+import { useAuth } from "@/auth/AuthContext";
+import { addRecentImport, listRecentImports } from "@/lib/recentImports";
 
 interface ImportRecipeDialogProps {
   onRecipeImported?: (recipeData: AIRecipeResponse) => void;
@@ -40,6 +42,13 @@ export function ImportRecipeDialog({ onRecipeImported, onQuickSave, shared }: Im
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
   const navigate = useNavigate();
+  const { user } = useAuth();
+  const recent = open && onRecipeImported ? listRecentImports(user?.id) : [];
+
+  const reuse = (recipe: AIRecipeResponse) => {
+    setOpen(false);
+    onRecipeImported?.(recipe);
+  };
 
   const handleImport = async (quickSave = false) => {
     // Link de receita do próprio app: abre direto, sem passar pela IA.
@@ -76,6 +85,9 @@ export function ImportRecipeDialog({ onRecipeImported, onQuickSave, shared }: Im
         }
         parsedRecipe = await parseRecipeWithAI(recipeText);
       }
+
+      // Guarda antes de salvar ou revisar: a cota já foi gasta.
+      addRecentImport(user?.id, parsedRecipe);
 
       if (quickSave && onQuickSave) {
         await onQuickSave(parsedRecipe);
@@ -227,6 +239,26 @@ export function ImportRecipeDialog({ onRecipeImported, onQuickSave, shared }: Im
           {errorMessage && (
             <div className="rounded-lg border border-destructive/20 bg-destructive/5 p-3 text-sm text-destructive">
               {errorMessage}
+            </div>
+          )}
+
+          {recent.length > 0 && !loading && (
+            <div className="space-y-1">
+              <p className="text-sm font-medium">Importações recentes</p>
+              <p className="text-xs text-muted-foreground">Abrir de novo não gasta sua cota de IA.</p>
+              <ul className="max-h-32 overflow-y-auto">
+                {recent.map((item) => (
+                  <li key={item.at}>
+                    <button
+                      type="button"
+                      className="w-full truncate rounded-md px-2 py-1.5 text-left text-sm hover:bg-secondary"
+                      onClick={() => reuse(item.recipe)}
+                    >
+                      {item.recipe.title || "Receita sem título"}
+                    </button>
+                  </li>
+                ))}
+              </ul>
             </div>
           )}
 
