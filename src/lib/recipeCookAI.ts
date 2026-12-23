@@ -1,3 +1,4 @@
+import { aiHeaders } from "@/lib/aiAuth";
 import { CookMode, CookModeStep, Recipe } from "@/types/recipe";
 
 declare const __COOK_MODE_API_ENDPOINT__: string;
@@ -7,9 +8,7 @@ export async function generateStructuredCookMode(
 ): Promise<CookMode> {
   const response = await fetch(__COOK_MODE_API_ENDPOINT__, {
     method: "POST",
-    headers: {
-      "Content-Type": "application/json",
-    },
+    headers: await aiHeaders(),
     body: JSON.stringify({
       recipe: {
         title: recipe.title,

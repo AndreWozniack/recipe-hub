@@ -1,3 +1,4 @@
+import { aiHeaders } from "@/lib/aiAuth";
 import { Category, Difficulty, Ingredient } from "@/types/recipe";
 
 // Variável global definida pelo Vite em tempo de build
@@ -39,9 +40,7 @@ export async function parseRecipeWithAI(
 
     const response = await fetch(__API_ENDPOINT__, {
       method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-      },
+      headers: await aiHeaders(),
       signal: controller.signal,
       body: JSON.stringify({
         recipeText: recipeText.trim(),
@@ -101,7 +100,7 @@ export async function parseRecipeFromUrl(url: string): Promise<AIRecipeResponse>
   try {
     const response = await fetch(urlEndpoint, {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
+      headers: await aiHeaders(),
       signal: controller.signal,
       body: JSON.stringify({ url }),
     });
@@ -138,7 +137,7 @@ export async function convertTextToSteps(text: string): Promise<string[]> {
   try {
     const response = await fetch(endpoint, {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
+      headers: await aiHeaders(),
       signal: controller.signal,
       body: JSON.stringify({ text }),
     });
