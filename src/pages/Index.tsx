@@ -15,7 +15,6 @@ import {
 import { Header } from "@/components/layout/Header";
 import { CategoryFilter } from "@/components/recipes/CategoryFilter";
 import { RecipeCard } from "@/components/recipes/RecipeCard";
-import { ImportSharedRecipeDialog } from "@/components/recipes/ImportSharedRecipeDialog";
 import { matchesQuery, SORT_LABELS, SortOrder, sortRecipes, withinTime } from "@/lib/recipeSearch";
 import { ImportRecipeDialog } from "@/components/recipes/ImportRecipeDialog";
 import { clearPendingShare, readPendingShare } from "@/lib/shareTarget";
@@ -451,8 +450,6 @@ const Index = () => {
                     navigate("/nova-receita", { state: { importedRecipe: recipe } })
                   }
                 />
-
-                <ImportSharedRecipeDialog />
               </div>
 
               <div className="flex flex-wrap items-center gap-2 text-sm">

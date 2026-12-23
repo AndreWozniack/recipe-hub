@@ -1,6 +1,8 @@
 import { useState } from "react";
 import { preparePhoto } from "@/lib/photo";
 import type { SharedContent } from "@/lib/shareTarget";
+import { shareIdFromUrl } from "@/lib/recipeSharing";
+import { useNavigate } from "react-router-dom";
 import { Loader2, Wand2, Link, FileText, Camera } from "lucide-react";
 import {
   Dialog,
@@ -36,7 +38,17 @@ export function ImportRecipeDialog({ onRecipeImported, onQuickSave, shared }: Im
   const [loading, setLoading] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
+  const navigate = useNavigate();
+
   const handleImport = async (quickSave = false) => {
+    // Link de receita do próprio app: abre direto, sem passar pela IA.
+    const shareId = mode === "url" ? shareIdFromUrl(recipeUrl.trim()) : null;
+    if (shareId) {
+      setOpen(false);
+      navigate(`/compartilhar/${shareId}`);
+      return;
+    }
+
     setLoading(true);
     setErrorMessage(null);
     const toastId = toast.loading("Processando receita com IA...");
