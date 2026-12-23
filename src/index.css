@@ -45,6 +45,9 @@
     --sidebar-border: 35 25% 88%;
     --sidebar-ring: 25 95% 53%;
 
+    /* Mesa onde a folha do leitor fica apoiada */
+    --desk: 35 20% 84%;
+
     /* Custom tokens */
     --warm-gradient: linear-gradient(
       135deg,
@@ -95,6 +98,8 @@
     --sidebar-border: 25 15% 22%;
     --sidebar-ring: 25 95% 58%;
 
+    --desk: 25 22% 5%;
+
     --card-shadow: 0 4px 20px -4px hsl(0 0% 0% / 0.3);
     --card-shadow-hover: 0 12px 32px -8px hsl(0 0% 0% / 0.4);
   }
@@ -127,6 +132,21 @@
 
   .font-body {
     font-family: var(--font-body);
+  }
+
+  /* Folha do leitor: lombada à esquerda e páginas empilhadas à direita */
+  .reader-sheet {
+    border-radius: 3px 8px 8px 3px;
+    background:
+      linear-gradient(to right, hsl(25 30% 15% / 0.12), transparent 1.75rem),
+      hsl(var(--background));
+    box-shadow:
+      0 0 0 1px hsl(var(--border)),
+      3px 3px 0 0 hsl(var(--card)),
+      3px 3px 0 1px hsl(var(--border)),
+      6px 6px 0 0 hsl(var(--card)),
+      6px 6px 0 1px hsl(var(--border)),
+      0 18px 40px -8px hsl(25 30% 10% / 0.35);
   }
 
   .gradient-primary {

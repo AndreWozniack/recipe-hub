@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import {
   Dialog,
   DialogContent,
@@ -8,224 +8,184 @@ import {
   DialogTrigger,
 } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
-import {
-  Share2,
-  Copy,
-  Check,
-  MessageCircle,
-  Mail,
-  ExternalLink,
-  QrCode,
-} from "lucide-react";
+import { Input } from "@/components/ui/input";
+import { Check, Copy, Loader2, MessageCircle, QrCode, Send, Share2 } from "lucide-react";
 import { toast } from "sonner";
 import { Recipe } from "@/types/recipe";
 import { getRepository } from "@/data/repositories";
-import { Separator } from "@/components/ui/separator";
-import { Input } from "@/components/ui/input";
 import {
   copyShareLinkToClipboard,
   createShareLink,
   generateShareQRCode,
-  shareViaEmail,
   shareViaWhatsApp,
+  ShareMode,
 } from "@/lib/recipeSharing";
-import { useAuth } from "@/auth/AuthContext";
-
-interface ShareRecipeDialogProps {
-  recipe: Recipe;
-}
 
 interface ShareableRepository {
-  shareRecipe(recipeId: string): Promise<string>;
+  shareRecipe(recipeId: string, mode: ShareMode): Promise<string>;
+  unshareRecipe(recipeId: string): Promise<void>;
 }
 
-export function ShareRecipeDialog({ recipe }: ShareRecipeDialogProps) {
-  const { user } = useAuth();
-  const [open, setOpen] = useState(false);
-  const [loading, setLoading] = useState(false);
-  const [shareLink, setShareLink] = useState("");
+const MODES: { id: ShareMode; label: string; hint: string }[] = [
+  { id: "save", label: "Para salvar", hint: "Quem receber vê e pode guardar uma cópia no próprio livro." },
+  { id: "view", label: "Só para ver", hint: "Página pública para ler a receita, sem botão de salvar." },
+];
+
+const repository = () => getRepository() as unknown as ShareableRepository;
+
+interface Props {
+  recipe: Recipe;
+  /** Sem estas duas, a janela tem o próprio botão; com elas, quem chama controla. */
+  open?: boolean;
+  onOpenChange?: (open: boolean) => void;
+}
+
+export function ShareRecipeDialog({ recipe, open: controlled, onOpenChange }: Props) {
+  const [ownOpen, setOwnOpen] = useState(false);
+  const open = controlled ?? ownOpen;
+  const setOpen = onOpenChange ?? setOwnOpen;
+  const [mode, setMode] = useState<ShareMode>("save");
+  const [link, setLink] = useState("");
+  // Resposta atrasada de um tipo não pode sobrescrever o outro.
+  const request = useRef(0);
+  const [failed, setFailed] = useState(false);
   const [qrCodeUrl, setQrCodeUrl] = useState("");
   const [copied, setCopied] = useState(false);
+  const canSendNatively = typeof navigator.share === "function";
 
-  const handleGenerateLink = async () => {
-    setLoading(true);
+  // Abrir a janela já deixa o link pronto, com a versão atual da receita.
+  const prepareLink = useCallback(async () => {
+    const current = ++request.current;
+    setLink("");
+    setQrCodeUrl("");
+    setFailed(false);
     try {
-      const repository = getRepository() as unknown as ShareableRepository;
-      const shareId = await repository.shareRecipe(recipe.id);
-      const link = createShareLink(shareId);
-      const qrCode = await generateShareQRCode(link);
-      setShareLink(link);
-      setQrCodeUrl(qrCode);
-      toast.success("Link de compartilhamento gerado!");
+      const shareId = await repository().shareRecipe(recipe.id, mode);
+      if (current === request.current) setLink(createShareLink(shareId));
     } catch (error) {
-      const message =
-        error instanceof Error ? error.message : "Erro ao gerar link";
-      toast.error(message);
-    } finally {
-      setLoading(false);
+      if (current !== request.current) return;
+      setFailed(true);
+      toast.error(error instanceof Error ? error.message : "Erro ao gerar link");
+    }
+  }, [recipe.id, mode]);
+
+  useEffect(() => {
+    if (open) void prepareLink();
+  }, [open, prepareLink]);
+
+  const handleSend = async () => {
+    try {
+      await navigator.share({ title: recipe.title, url: link });
+    } catch (error) {
+      // AbortError: a pessoa fechou a folha de compartilhamento.
+      if ((error as Error).name !== "AbortError") toast.error("Não foi possível enviar");
     }
   };
 
-  const handleCopyLink = async () => {
+  const handleCopy = async () => {
     try {
-      await copyShareLinkToClipboard(shareLink);
+      await copyShareLinkToClipboard(link);
       setCopied(true);
-      toast.success("Link copiado!");
       setTimeout(() => setCopied(false), 2000);
     } catch {
       toast.error("Erro ao copiar link");
     }
   };
 
-  const handleShareWhatsApp = () => {
-    shareViaWhatsApp(recipe.title, shareLink);
-  };
-
-  const handleShareEmail = () => {
-    shareViaEmail(recipe.title, shareLink);
+  const handleDisable = async () => {
+    try {
+      await repository().unshareRecipe(recipe.id);
+      setOpen(false);
+      toast.success("Links desativados");
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Erro ao desativar link");
+    }
   };
 
   return (
     <Dialog open={open} onOpenChange={setOpen}>
-      <DialogTrigger asChild>
-        <Button variant="outline" size="sm" className="gap-2">
-          <Share2 className="h-4 w-4" />
-          Compartilhar
-        </Button>
-      </DialogTrigger>
-      <DialogContent className="max-w-md">
+      {controlled === undefined && (
+        <DialogTrigger asChild>
+          <Button variant="outline" size="sm" className="gap-2" aria-label="Compartilhar">
+            <Share2 className="h-4 w-4" />
+            <span className="hidden sm:inline">Compartilhar</span>
+          </Button>
+        </DialogTrigger>
+      )}
+      <DialogContent className="max-h-[90vh] max-w-md overflow-y-auto">
         <DialogHeader>
-          <DialogTitle className="flex items-center gap-2">
-            <Share2 className="h-5 w-5 text-primary" />
-            Compartilhar Receita
-          </DialogTitle>
-          <DialogDescription>
-            Gere um link limpo, identifique a autoria e compartilhe "{recipe.title}" por link, mensagem ou QR code.
-          </DialogDescription>
+          <DialogTitle>Compartilhar "{recipe.title}"</DialogTitle>
+          <DialogDescription>{MODES.find((item) => item.id === mode)!.hint}</DialogDescription>
         </DialogHeader>
 
-        <div className="space-y-4">
-          {!shareLink ? (
-            <>
-              <div className="rounded-2xl border border-border bg-secondary/40 p-4">
-                <p className="text-sm font-medium text-foreground">
-                  Compartilhado por
-                </p>
-                <p className="mt-1 text-sm text-muted-foreground">
-                  {user?.displayName || user?.email || "Você"}
-                </p>
-              </div>
-
-              <Button
-                onClick={handleGenerateLink}
-                disabled={loading}
-                className="w-full"
-              >
-                {loading ? "Preparando compartilhamento..." : "Gerar link de compartilhamento"}
-              </Button>
-            </>
-          ) : (
-            <>
-              <div className="rounded-2xl border border-border bg-secondary/40 p-4">
-                <div className="flex items-start justify-between gap-3">
-                  <div>
-                    <p className="text-sm font-medium text-foreground">
-                      Link compartilhável
-                    </p>
-                    <p className="mt-1 text-xs uppercase tracking-[0.2em] text-muted-foreground">
-                      Compartilhado por {user?.displayName || user?.email || "você"}
-                    </p>
-                  </div>
-                  <Button
-                    variant="ghost"
-                    size="icon"
-                    onClick={() => window.open(shareLink, "_blank")}
-                  >
-                    <ExternalLink className="h-4 w-4" />
-                  </Button>
-                </div>
-
-                <div className="mt-3">
-                  <Input value={shareLink} readOnly className="text-sm" />
-                </div>
-              </div>
-
-              <div className="flex gap-2">
-                <Button
-                  onClick={handleCopyLink}
-                  variant="outline"
-                  className="flex-1 gap-2"
-                >
-                  {copied ? (
-                    <>
-                      <Check className="h-4 w-4" />
-                      Copiado!
-                    </>
-                  ) : (
-                    <>
-                      <Copy className="h-4 w-4" />
-                      Copiar
-                    </>
-                  )}
-                </Button>
-                <Button
-                  onClick={handleGenerateLink}
-                  variant="outline"
-                  className="gap-2"
-                >
-                  <Share2 className="h-4 w-4" />
-                  Novo link
-                </Button>
-              </div>
-
-              <Separator />
-
-              <div className="rounded-2xl border border-dashed border-primary/30 bg-primary/5 p-4">
-                <div className="mb-3 flex items-center gap-2">
-                  <QrCode className="h-4 w-4 text-primary" />
-                  <p className="text-sm font-medium text-foreground">
-                    QR code da receita
-                  </p>
-                </div>
-                <div className="flex justify-center rounded-2xl bg-white p-4">
-                  {qrCodeUrl ? (
-                    <img
-                      src={qrCodeUrl}
-                      alt={`QR code para compartilhar ${recipe.title}`}
-                      className="h-52 w-52"
-                    />
-                  ) : null}
-                </div>
-              </div>
-
-              <div className="space-y-2">
-                <p className="text-sm font-medium text-foreground">
-                  Compartilhar via:
-                </p>
-                <div className="grid grid-cols-2 gap-2">
-                  <Button
-                    onClick={handleShareWhatsApp}
-                    variant="outline"
-                    className="gap-2"
-                    size="sm"
-                  >
-                    <MessageCircle className="h-4 w-4" />
-                    WhatsApp
-                  </Button>
-                  <Button
-                    onClick={handleShareEmail}
-                    variant="outline"
-                    className="gap-2"
-                    size="sm"
-                  >
-                    <Mail className="h-4 w-4" />
-                    Email
-                  </Button>
-                </div>
-              </div>
-            </>
-          )}
+        <div className="grid grid-cols-2 gap-2" role="group" aria-label="Tipo de link">
+          {MODES.map((item) => (
+            <Button
+              key={item.id}
+              variant={mode === item.id ? "default" : "outline"}
+              aria-pressed={mode === item.id}
+              onClick={() => setMode(item.id)}
+            >
+              {item.label}
+            </Button>
+          ))}
         </div>
+
+        {failed ? (
+          <Button onClick={() => void prepareLink()}>Tentar de novo</Button>
+        ) : !link ? (
+          <div className="flex justify-center py-6">
+            <Loader2 className="h-6 w-6 animate-spin text-primary" />
+          </div>
+        ) : (
+          <div className="space-y-3">
+            <div className="flex gap-2">
+              <Input value={link} readOnly aria-label="Link da receita" className="text-sm" />
+              <Button variant="outline" className="shrink-0 gap-2" onClick={() => void handleCopy()}>
+                {copied ? <Check className="h-4 w-4" /> : <Copy className="h-4 w-4" />}
+                {copied ? "Copiado!" : "Copiar"}
+              </Button>
+            </div>
+
+            {canSendNatively ? (
+              <Button className="w-full gap-2" onClick={() => void handleSend()}>
+                <Send className="h-4 w-4" />
+                Enviar
+              </Button>
+            ) : (
+              <Button className="w-full gap-2" onClick={() => shareViaWhatsApp(recipe.title, link)}>
+                <MessageCircle className="h-4 w-4" />
+                Enviar pelo WhatsApp
+              </Button>
+            )}
+
+            {qrCodeUrl ? (
+              <div className="flex justify-center rounded-2xl bg-white p-4">
+                <img src={qrCodeUrl} alt={`QR code de ${recipe.title}`} className="h-48 w-48" />
+              </div>
+            ) : (
+              <Button
+                variant="ghost"
+                className="w-full gap-2"
+                onClick={async () => setQrCodeUrl(await generateShareQRCode(link))}
+              >
+                <QrCode className="h-4 w-4" />
+                Mostrar QR code
+              </Button>
+            )}
+          </div>
+        )}
+
+        {link && (
+          <Button
+            variant="link"
+            size="sm"
+            className="text-muted-foreground"
+            onClick={() => void handleDisable()}
+          >
+            Desativar links desta receita
+          </Button>
+        )}
       </DialogContent>
     </Dialog>
   );

@@ -6,7 +6,6 @@ import {
   DialogDescription,
   DialogHeader,
   DialogTitle,
-  DialogTrigger,
 } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Recipe } from "@/types/recipe";
@@ -16,9 +15,14 @@ import { canEditRecipes } from "@/lib/bookPermissions";
 import { Link } from "react-router-dom";
 import { toast } from "sonner";
 
+interface Props {
+  recipe: Recipe;
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+}
+
 /** Compartilha uma receita da biblioteca pessoal em um livro compartilhado (cópia). */
-export function AddToBookDialog({ recipe }: { recipe: Recipe }) {
-  const [open, setOpen] = useState(false);
+export function AddToBookDialog({ recipe, open, onOpenChange }: Props) {
   const [books, setBooks] = useState<BookSummary[] | null>(null);
   const [savingId, setSavingId] = useState<string | null>(null);
 
@@ -38,7 +42,7 @@ export function AddToBookDialog({ recipe }: { recipe: Recipe }) {
     try {
       await addRecipeToBook(book.id, recipe);
       toast.success(`"${recipe.title}" adicionada a "${book.name}"`);
-      setOpen(false);
+      onOpenChange(false);
     } catch (error) {
       toast.error(error instanceof Error ? error.message : "Erro ao adicionar ao livro");
     } finally {
@@ -47,13 +51,7 @@ export function AddToBookDialog({ recipe }: { recipe: Recipe }) {
   };
 
   return (
-    <Dialog open={open} onOpenChange={setOpen}>
-      <DialogTrigger asChild>
-        <Button variant="outline" size="sm" className="gap-2">
-          <BookOpen className="h-4 w-4" />
-          Livro compartilhado
-        </Button>
-      </DialogTrigger>
+    <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-w-md">
         <DialogHeader>
           <DialogTitle>Adicionar a um livro</DialogTitle>

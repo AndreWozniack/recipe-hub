@@ -3,7 +3,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { useRecipes } from "@/contexts/RecipeContext";
 import { downloadBackup } from "@/lib/backup";
-import { exportAllRecipesToPDF } from "@/lib/exportPDF";
+import { ExportPdfDialog } from "@/components/recipes/ExportPdfDialog";
 import { sortRecipes } from "@/lib/recipeSearch";
 
 export function BackupCard() {
@@ -20,15 +20,16 @@ export function BackupCard() {
         </CardDescription>
       </CardHeader>
       <CardContent className="flex flex-col gap-2 sm:flex-row">
-        <Button
-          variant="outline"
-          className="gap-2"
-          disabled={empty}
-          onClick={() => exportAllRecipesToPDF(sortRecipes(recipes, "name"))}
-        >
-          <FileText className="h-4 w-4" />
-          Todas em PDF
-        </Button>
+        <ExportPdfDialog
+          recipes={sortRecipes(recipes, "name")}
+          title="Meu livro de receitas"
+          trigger={
+            <Button variant="outline" className="gap-2" disabled={empty}>
+              <FileText className="h-4 w-4" />
+              Todas em PDF
+            </Button>
+          }
+        />
         <Button
           variant="outline"
           className="gap-2"
