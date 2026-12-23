@@ -44,3 +44,24 @@ describe("toPdfRecipe", () => {
     expect(view.tags).toEqual(["café"]);
   });
 });
+
+describe("divisões no PDF", () => {
+  it("mantém cada divisão alinhada mesmo descartando linhas vazias", () => {
+    const view = toPdfRecipe(
+      {
+        ...recipe,
+        ingredients: [
+          { id: "0", name: "🌽", quantity: "", unit: "" },
+          { id: "1", name: "queijo", quantity: "", unit: "", section: "Farofa 🌽" },
+        ],
+        steps: ["🎉", "Refogue."],
+        stepSections: ["Forno", "Farofa"],
+      },
+      DEFAULT_PDF_OPTIONS,
+    );
+    expect(view.ingredients).toEqual(["queijo"]);
+    expect(view.ingredientSections).toEqual(["Farofa"]);
+    expect(view.steps).toEqual(["Refogue."]);
+    expect(view.stepSections).toEqual(["Farofa"]);
+  });
+});

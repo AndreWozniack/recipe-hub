@@ -6,13 +6,14 @@ import { Category, Difficulty, Ingredient } from "@/types/recipe";
 // Variável global definida pelo Vite em tempo de build
 declare const __API_ENDPOINT__: string;
 
-const REQUEST_TIMEOUT_MS = 45000;
+const REQUEST_TIMEOUT_MS = 90000;
 
 export interface AIRecipeResponse {
   title: string;
   description?: string;
   ingredients: Ingredient[];
   steps: string[];
+  stepSections?: string[];
   prepTime?: number;
   servings?: number;
   difficulty?: Difficulty;
@@ -197,6 +198,7 @@ export function normalizeAIResponse(
       name: ing.name || "",
       quantity: ing.quantity || "",
       unit: ing.unit || "",
+      ...(ing.section && { section: ing.section }),
     }),
   );
 
@@ -239,6 +241,9 @@ export function normalizeAIResponse(
     description: response.description,
     ingredients,
     steps: Array.isArray(response.steps) ? response.steps.filter((s) => s?.trim()) : [],
+    ...(response.stepSections?.length && {
+      stepSections: response.steps.flatMap((s, i) => (s?.trim() ? [response.stepSections?.[i] ?? ""] : [])),
+    }),
     prepTime: response.prepTime,
     servings: response.servings,
     difficulty,

@@ -14,6 +14,8 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import { SectionBlocks } from "./SectionBlocks";
+import { Block, fromBlocks, toBlocks } from "@/lib/sections";
 import { CategoryFilter } from "./CategoryFilter";
 import { RecipeImageField, RecipeImageValue } from "./RecipeImageField";
 import {
@@ -40,6 +42,7 @@ interface ImportedRecipe {
   categories?: Category[];
   ingredients?: Ingredient[];
   steps?: string[];
+  stepSections?: string[];
   instructions?: string;
   prepTime?: number | string;
   servings?: number | string;
@@ -61,6 +64,23 @@ const emptyIngredient = (): Ingredient => ({
   quantity: "",
   unit: "",
 });
+
+interface StepDraft {
+  id: string;
+  text: string;
+}
+
+const stepDraft = (text = ""): StepDraft => ({ id: crypto.randomUUID(), text });
+
+const ingredientBlocks = (ingredients: Ingredient[] = []) =>
+  toBlocks(
+    ingredients.map((ingredient) => ({ ...ingredient, id: ingredient.id || crypto.randomUUID() })),
+    (ingredient) => ingredient.section,
+    emptyIngredient,
+  );
+
+const stepBlocks = (steps: string[], sections?: string[]) =>
+  toBlocks(steps.map(stepDraft), (_, i) => sections?.[i], stepDraft);
 
 function splitInstructionsToSteps(instructions: string): string[] {
   const lines = instructions.split("\n").map((l) => l.trim()).filter(Boolean);
@@ -85,8 +105,8 @@ export function RecipeForm({
   const [title, setTitle] = useState("");
   const [description, setDescription] = useState("");
   const [categories, setCategories] = useState<Category[]>([]);
-  const [ingredients, setIngredients] = useState<Ingredient[]>([emptyIngredient()]);
-  const [steps, setSteps] = useState<string[]>([""]);
+  const [ingredients, setIngredients] = useState<Block<Ingredient>[]>(() => ingredientBlocks());
+  const [steps, setSteps] = useState<Block<StepDraft>[]>(() => stepBlocks([]));
   const [textMode, setTextMode] = useState(false);
   const [rawText, setRawText] = useState("");
   const [convertingToSteps, setConvertingToSteps] = useState(false);
@@ -108,22 +128,12 @@ export function RecipeForm({
     setIsFavorite(initialRecipe?.isFavorite || false);
     setTagsText((initialRecipe?.tags ?? []).join(", "));
     setImage({ url: initialRecipe?.imageUrl });
-    setIngredients(
-      initialRecipe?.ingredients?.length
-        ? initialRecipe.ingredients.map((ingredient) => ({
-            ...ingredient,
-            id: ingredient.id || crypto.randomUUID(),
-          }))
-        : [emptyIngredient()],
+    setIngredients(ingredientBlocks(initialRecipe?.ingredients));
+    setSteps(
+      initialRecipe?.steps?.length
+        ? stepBlocks(initialRecipe.steps, initialRecipe.stepSections)
+        : stepBlocks(splitInstructionsToSteps(initialRecipe?.instructions ?? "")),
     );
-
-    if (initialRecipe?.steps?.length) {
-      setSteps(initialRecipe.steps);
-    } else if (initialRecipe?.instructions) {
-      setSteps(splitInstructionsToSteps(initialRecipe.instructions));
-    } else {
-      setSteps([""]);
-    }
   }, [initialRecipe]);
 
   const handleToggleCategory = (category: Category) => {
@@ -144,59 +154,23 @@ export function RecipeForm({
     setImage((prev) => (prev.blob ? prev : { url: importedRecipe.imageUrl }));
 
     if (importedRecipe.steps?.length) {
-      setSteps(importedRecipe.steps);
+      setSteps(stepBlocks(importedRecipe.steps, importedRecipe.stepSections));
     } else if (importedRecipe.instructions) {
-      setSteps(splitInstructionsToSteps(importedRecipe.instructions));
+      setSteps(stepBlocks(splitInstructionsToSteps(importedRecipe.instructions)));
     }
 
     if (importedRecipe.ingredients?.length) {
-      setIngredients(
-        importedRecipe.ingredients.map((ingredient) => ({
-          ...ingredient,
-          id: ingredient.id || crypto.randomUUID(),
-        })),
-      );
+      setIngredients(ingredientBlocks(importedRecipe.ingredients));
     }
 
     toast.success("Receita importada com sucesso!");
   };
 
-  const handleAddIngredient = () => {
-    setIngredients((prev) => [...prev, emptyIngredient()]);
-  };
-
-  const handleRemoveIngredient = (id: string) => {
-    if (ingredients.length > 1) {
-      setIngredients((prev) => prev.filter((ing) => ing.id !== id));
-    }
-  };
-
-  const handleIngredientChange = (
-    id: string,
-    field: keyof Ingredient,
-    value: string,
-  ) => {
-    setIngredients((prev) =>
-      prev.map((ing) => (ing.id === id ? { ...ing, [field]: value } : ing)),
-    );
-  };
-
-  const handleAddStep = () => {
-    setSteps((prev) => [...prev, ""]);
-  };
-
-  const handleRemoveStep = (index: number) => {
-    if (steps.length > 1) {
-      setSteps((prev) => prev.filter((_, i) => i !== index));
-    }
-  };
-
-  const handleStepChange = (index: number, value: string) => {
-    setSteps((prev) => prev.map((s, i) => (i === index ? value : s)));
-  };
+  const allSteps = () => steps.flatMap((block) => block.items.map((step) => step.text));
+  const hasStepDivisions = steps.length > 1 || steps[0].name !== "";
 
   const handleSwitchToTextMode = () => {
-    const filled = steps.filter((s) => s.trim());
+    const filled = allSteps().filter((s) => s.trim());
     if (filled.length > 0) {
       setRawText(filled.map((s, i) => `${i + 1}. ${s}`).join("\n"));
     }
@@ -204,8 +178,8 @@ export function RecipeForm({
   };
 
   const handleSwitchToStepsMode = () => {
-    if (rawText.trim() && steps.every((s) => !s.trim())) {
-      setSteps(splitInstructionsToSteps(rawText));
+    if (rawText.trim() && allSteps().every((s) => !s.trim())) {
+      setSteps(stepBlocks(splitInstructionsToSteps(rawText)));
     }
     setTextMode(false);
   };
@@ -222,7 +196,7 @@ export function RecipeForm({
         toast.error("A IA não conseguiu identificar os passos. Tente novamente.");
         return;
       }
-      setSteps(converted);
+      setSteps(stepBlocks(converted));
       setTextMode(false);
       toast.success(`${converted.length} passos identificados!`);
     } catch (err) {
@@ -243,14 +217,16 @@ export function RecipeForm({
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
 
-    const validIngredients = ingredients
-      .map((ingredient) => ({
+    const validIngredients = fromBlocks(ingredients, (i) => Boolean(i.name.trim())).map(
+      ({ item: { section: _, ...ingredient }, section }) => ({
         ...ingredient,
         name: ingredient.name.trim(),
         quantity: ingredient.quantity.trim(),
         unit: ingredient.unit.trim(),
-      }))
-      .filter((ingredient) => ingredient.name);
+        // Sem chave vazia: o banco não aceita undefined dentro de listas.
+        ...(section && { section }),
+      }),
+    );
 
     if (!title.trim()) {
       toast.error("Por favor, adicione um título para a receita.");
@@ -262,7 +238,8 @@ export function RecipeForm({
       return;
     }
 
-    const validSteps = steps.map((s) => s.trim()).filter(Boolean);
+    const filledSteps = fromBlocks(steps, (step) => Boolean(step.text.trim()));
+    const validSteps = filledSteps.map(({ item }) => item.text.trim());
     if (validSteps.length === 0) {
       toast.error("Por favor, adicione o modo de preparo.");
       return;
@@ -284,6 +261,10 @@ export function RecipeForm({
         categories,
         ingredients: validIngredients,
         steps: validSteps,
+        // Lista vazia apaga as divisões que a receita tinha.
+        stepSections: filledSteps.some((step) => step.section)
+          ? filledSteps.map((step) => step.section)
+          : [],
         instructions: validSteps.join("\n"),
         prepTime: prepTime ? Number.parseInt(prepTime, 10) : undefined,
         servings: servings ? Number.parseInt(servings, 10) : undefined,
@@ -376,89 +357,61 @@ export function RecipeForm({
       </div>
 
       <div className="space-y-4 rounded-2xl bg-card p-6 shadow-card">
-        <div className="flex items-center justify-between">
-          <Label>Ingredientes *</Label>
-          <Button
-            type="button"
-            variant="ghost"
-            size="sm"
-            onClick={handleAddIngredient}
-            className="gap-1"
-          >
-            <Plus className="h-4 w-4" />
-            Adicionar
-          </Button>
-        </div>
-
-        <div className="space-y-3">
-          {ingredients.map((ingredient, index) => (
-            <motion.div
-              key={ingredient.id}
-              initial={{ opacity: 0, x: -10 }}
-              animate={{ opacity: 1, x: 0 }}
-              transition={{ delay: index * 0.05 }}
-              className="grid gap-2 sm:grid-cols-[1fr_90px_120px_48px]"
-            >
+        <Label>Ingredientes *</Label>
+        <SectionBlocks
+          blocks={ingredients}
+          onChange={setIngredients}
+          empty={emptyIngredient}
+          addLabel="Adicionar ingrediente"
+          namePlaceholder="Nome da divisão (ex: Para a farofa)"
+          renderRow={(ingredient, _, { update, remove, canRemove }) => (
+            <div className="grid gap-2 sm:grid-cols-[1fr_90px_120px_48px]">
               <Input
                 placeholder="Ingrediente"
                 value={ingredient.name}
-                onChange={(e) =>
-                  handleIngredientChange(ingredient.id, "name", e.target.value)
-                }
+                onChange={(e) => update({ ...ingredient, name: e.target.value })}
               />
               <Input
                 placeholder="Qtd"
                 value={ingredient.quantity}
-                onChange={(e) =>
-                  handleIngredientChange(
-                    ingredient.id,
-                    "quantity",
-                    e.target.value,
-                  )
-                }
+                onChange={(e) => update({ ...ingredient, quantity: e.target.value })}
               />
               <Input
                 placeholder="Unidade"
                 value={ingredient.unit}
-                onChange={(e) =>
-                  handleIngredientChange(ingredient.id, "unit", e.target.value)
-                }
+                onChange={(e) => update({ ...ingredient, unit: e.target.value })}
               />
-              <Button
-                type="button"
-                variant="ghost"
-                size="icon"
-                onClick={() => handleRemoveIngredient(ingredient.id)}
-                disabled={ingredients.length === 1}
-              >
+              <Button type="button" variant="ghost" size="icon" onClick={remove} disabled={!canRemove}>
                 <Trash2 className="h-4 w-4" />
               </Button>
-            </motion.div>
-          ))}
-        </div>
+            </div>
+          )}
+        />
       </div>
 
       {/* Instructions / Steps section */}
       <div className="space-y-4 rounded-2xl bg-card p-6 shadow-card">
         <div className="flex items-center justify-between">
           <Label>Modo de Preparo *</Label>
-          <button
-            type="button"
-            onClick={textMode ? handleSwitchToStepsMode : handleSwitchToTextMode}
-            className="flex items-center gap-1.5 text-xs text-muted-foreground hover:text-foreground transition-colors"
-          >
-            {textMode ? (
-              <>
-                <ListOrdered className="h-3.5 w-3.5" />
-                Modo por passos
-              </>
-            ) : (
-              <>
-                <AlignLeft className="h-3.5 w-3.5" />
-                Escrever como texto
-              </>
-            )}
-          </button>
+          {!hasStepDivisions && (
+            <button
+              type="button"
+              onClick={textMode ? handleSwitchToStepsMode : handleSwitchToTextMode}
+              className="flex items-center gap-1.5 text-xs text-muted-foreground hover:text-foreground transition-colors"
+            >
+              {textMode ? (
+                <>
+                  <ListOrdered className="h-3.5 w-3.5" />
+                  Modo por passos
+                </>
+              ) : (
+                <>
+                  <AlignLeft className="h-3.5 w-3.5" />
+                  Escrever como texto
+                </>
+              )}
+            </button>
+          )}
         </div>
 
         {textMode ? (
@@ -486,22 +439,21 @@ export function RecipeForm({
             </Button>
           </div>
         ) : (
-          <div className="space-y-3">
-            {steps.map((step, index) => (
-              <motion.div
-                key={index}
-                initial={{ opacity: 0, x: -10 }}
-                animate={{ opacity: 1, x: 0 }}
-                transition={{ delay: index * 0.03 }}
-                className="flex gap-2 items-start"
-              >
+          <SectionBlocks
+            blocks={steps}
+            onChange={setSteps}
+            empty={stepDraft}
+            addLabel="Adicionar passo"
+            namePlaceholder="Nome da etapa (ex: Primeira etapa do forno)"
+            renderRow={(step, index, { update, remove, canRemove }) => (
+              <div className="flex gap-2 items-start">
                 <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-primary/10 text-primary text-sm font-semibold mt-1">
                   {index + 1}
                 </div>
                 <Textarea
                   placeholder={`Passo ${index + 1}...`}
-                  value={step}
-                  onChange={(e) => handleStepChange(index, e.target.value)}
+                  value={step.text}
+                  onChange={(e) => update({ ...step, text: e.target.value })}
                   rows={2}
                   className="flex-1 resize-none"
                 />
@@ -509,25 +461,15 @@ export function RecipeForm({
                   type="button"
                   variant="ghost"
                   size="icon"
-                  onClick={() => handleRemoveStep(index)}
-                  disabled={steps.length === 1}
+                  onClick={remove}
+                  disabled={!canRemove}
                   className="mt-1 shrink-0"
                 >
                   <Trash2 className="h-4 w-4" />
                 </Button>
-              </motion.div>
-            ))}
-            <Button
-              type="button"
-              variant="ghost"
-              size="sm"
-              onClick={handleAddStep}
-              className="gap-1"
-            >
-              <Plus className="h-4 w-4" />
-              Adicionar passo
-            </Button>
-          </div>
+              </div>
+            )}
+          />
         )}
       </div>
 

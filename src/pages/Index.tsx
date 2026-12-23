@@ -54,6 +54,7 @@ const Index = () => {
       categories: parsed.categories,
       ingredients: parsed.ingredients,
       steps: parsed.steps,
+      ...(parsed.stepSections && { stepSections: parsed.stepSections }),
       instructions: parsed.steps.join("\n"),
       prepTime: parsed.prepTime,
       servings: parsed.servings,

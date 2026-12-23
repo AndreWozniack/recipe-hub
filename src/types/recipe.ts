@@ -16,6 +16,8 @@ export interface Ingredient {
   name: string;
   quantity: string;
   unit: string;
+  /** Divisão a que pertence, ex: "Para a farofa" */
+  section?: string;
 }
 
 export interface CookModeStep {
@@ -43,6 +45,8 @@ export interface Recipe {
   ingredients: Ingredient[];
   instructions: string;
   steps?: string[];
+  /** Divisão de cada passo, alinhada a steps ("" = sem divisão) */
+  stepSections?: string[];
   prepTime?: number;
   servings?: number;
   difficulty?: Difficulty;
