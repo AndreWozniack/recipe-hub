@@ -29,6 +29,7 @@ export interface AIRecipeResponse {
  */
 export async function parseRecipeWithAI(
   recipeText: string,
+  fresh?: boolean,
 ): Promise<AIRecipeResponse> {
   if (!recipeText || recipeText.trim().length < 50) {
     throw new Error("Texto da receita deve ter pelo menos 50 caracteres");
@@ -47,6 +48,7 @@ export async function parseRecipeWithAI(
       signal: controller.signal,
       body: JSON.stringify({
         recipeText: recipeText.trim(),
+        fresh,
       }),
     });
 
@@ -80,7 +82,7 @@ export async function parseRecipeWithAI(
   }
 }
 
-export async function parseRecipeFromUrl(url: string): Promise<AIRecipeResponse> {
+export async function parseRecipeFromUrl(url: string, fresh?: boolean): Promise<AIRecipeResponse> {
   const urlEndpoint = __API_ENDPOINT__.replace("/parseRecipe", "/parseRecipeFromUrl");
 
   const controller = new AbortController();
@@ -91,7 +93,7 @@ export async function parseRecipeFromUrl(url: string): Promise<AIRecipeResponse>
       method: "POST",
       headers: await aiHeaders(),
       signal: controller.signal,
-      body: JSON.stringify({ url }),
+      body: JSON.stringify({ url, fresh }),
     });
 
     window.clearTimeout(timeoutId);
@@ -116,7 +118,7 @@ export async function parseRecipeFromUrl(url: string): Promise<AIRecipeResponse>
   }
 }
 
-export async function parseRecipeFromPhoto(photo: PhotoPayload): Promise<AIRecipeResponse> {
+export async function parseRecipeFromPhoto(photo: PhotoPayload, fresh?: boolean): Promise<AIRecipeResponse> {
   const endpoint = __API_ENDPOINT__.replace("/parseRecipe", "/parseRecipeFromImage");
 
   const controller = new AbortController();
@@ -127,7 +129,7 @@ export async function parseRecipeFromPhoto(photo: PhotoPayload): Promise<AIRecip
       method: "POST",
       headers: await aiHeaders(),
       signal: controller.signal,
-      body: JSON.stringify(photo),
+      body: JSON.stringify({ ...photo, fresh }),
     });
 
     if (!response.ok) {

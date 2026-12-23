@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -36,5 +36,23 @@ describe("Importações recentes", () => {
     fireEvent.click(screen.getByRole("button", { name: "Bolo de cenoura" }));
     expect(onImported).toHaveBeenCalledWith({ title: "Bolo de cenoura" });
     expect(ai.parseRecipeFromUrl).not.toHaveBeenCalled();
+  });
+
+  it("só pede resultado novo quando a pessoa marca", async () => {
+    ai.parseRecipeFromUrl.mockResolvedValue({ title: "Pão" });
+    for (const mark of [false, true]) {
+      const view = render(
+        <MemoryRouter>
+          <ImportRecipeDialog onRecipeImported={vi.fn()} />
+        </MemoryRouter>,
+      );
+      fireEvent.click(screen.getByRole("button", { name: /importar com ia/i }));
+      fireEvent.change(screen.getByLabelText("URL da receita"), { target: { value: "https://a.com/r" } });
+      if (mark) fireEvent.click(screen.getByRole("checkbox"));
+      fireEvent.click(screen.getByRole("button", { name: /^importar com ia$/i }));
+      await act(async () => {});
+      expect(ai.parseRecipeFromUrl).toHaveBeenLastCalledWith("https://a.com/r", mark || undefined);
+      view.unmount();
+    }
   });
 });
