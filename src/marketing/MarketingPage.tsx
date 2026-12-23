@@ -1,3 +1,4 @@
+import { useEffect } from "react";
 import { Link } from "react-router-dom";
 import { ArrowDown, ChefHat } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -30,6 +31,13 @@ function DemoCard({ label, lines }: { label: string; lines: string[] }) {
 export function MarketingPage({ page }: { page: MarketingPageData }) {
   const home = page.path === "/";
   const others = PAGES.filter((other) => other.path !== page.path && other.path !== "/");
+
+  useEffect(() => {
+    document.title = page.title;
+    return () => {
+      document.title = "Hub Receitas";
+    };
+  }, [page.title]);
 
   return (
     <div className="flex min-h-screen flex-col bg-background">

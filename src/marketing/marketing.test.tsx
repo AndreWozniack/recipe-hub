@@ -28,4 +28,15 @@ describe("marketing pages", () => {
     for (const other of PAGES.filter((p) => p.path !== page.path)) expect(hrefs).toContain(other.path);
     cleanup();
   });
+
+  it("acompanha o título da aba e o devolve ao sair", () => {
+    const { unmount } = render(
+      <MemoryRouter>
+        <MarketingPage page={PAGES[1]} />
+      </MemoryRouter>,
+    );
+    expect(document.title).toBe(PAGES[1].title);
+    unmount();
+    expect(document.title).toBe("Hub Receitas");
+  });
 });
