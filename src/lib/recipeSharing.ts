@@ -1,5 +1,16 @@
 import QRCode from "qrcode";
 
+/** "save": quem recebe pode guardar uma cópia; "view": só olhar. */
+export type ShareMode = "save" | "view";
+
+/** Receita que um visitante quis salvar antes de entrar na conta. */
+export const PENDING_SAVE_KEY = "pending-shared-recipe";
+
+/** Id do link se a URL for de uma receita compartilhada. */
+export function shareIdFromUrl(url: string): string | null {
+  return url.match(/\/compartilhar\/([a-zA-Z0-9]+)\/?(?:[?#]|$)/)?.[1] ?? null;
+}
+
 /**
  * Cria um link de compartilhamento
  */
@@ -30,18 +41,6 @@ export function shareViaWhatsApp(recipeTitle: string, link: string): void {
 }
 
 /**
- * Compartilha via Email
- */
-export function shareViaEmail(recipeTitle: string, link: string): void {
-  const subject = `Compartilhei uma receita com você: ${recipeTitle}`;
-  const body = `Veja esta receita incrível: ${link}`;
-  const emailUrl = `mailto:?subject=${encodeURIComponent(
-    subject,
-  )}&body=${encodeURIComponent(body)}`;
-  window.open(emailUrl);
-}
-
-/**
  * Gera QR code em data URL para o link compartilhado
  */
 export async function generateShareQRCode(link: string): Promise<string> {
@@ -53,14 +52,4 @@ export async function generateShareQRCode(link: string): Promise<string> {
       light: "#ffffff",
     },
   });
-}
-
-/**
- * Compartilha via Facebook
- */
-export function shareViaFacebook(link: string): void {
-  const facebookUrl = `https://www.facebook.com/sharer/sharer.php?u=${encodeURIComponent(
-    link,
-  )}`;
-  window.open(facebookUrl, "_blank", "width=600,height=400");
 }

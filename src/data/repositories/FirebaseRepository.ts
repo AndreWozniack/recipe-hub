@@ -1,6 +1,7 @@
 import { Recipe, RecipeFolder } from "@/types/recipe";
 import { ExtraShoppingItem, IRecipeRepository, PantryItem, ShoppingListItem } from "./types";
 import type { MealPlan } from "@/lib/mealPlan";
+import type { ShareMode } from "@/lib/recipeSharing";
 import {
   getDatabase,
   ref,
@@ -68,6 +69,10 @@ export class FirebaseRepository implements IRecipeRepository {
       throw new Error("User must be authenticated");
     }
     return ref(this.db, `users/${this.userId}/recipes`);
+  }
+
+  private getUserShareRef(recipeId: string) {
+    return ref(this.db, `users/${this.userId}/recipeShares/${recipeId}`);
   }
 
   private getUserShoppingListRef() {
@@ -540,7 +545,7 @@ export class FirebaseRepository implements IRecipeRepository {
   }
 
   // Shared Recipes methods
-  async shareRecipe(recipeId: string): Promise<string> {
+  async shareRecipe(recipeId: string, mode: ShareMode): Promise<string> {
     await this.ensureAuthenticated();
 
     try {
@@ -549,7 +554,10 @@ export class FirebaseRepository implements IRecipeRepository {
         throw new Error("Receita não encontrada");
       }
 
-      const shareId = this.generateShareId();
+      // Um link por receita e tipo: compartilhar de novo atualiza o mesmo.
+      const mappingRef = child(this.getUserShareRef(recipeId), mode);
+      const existing = await get(mappingRef);
+      const shareId: string = existing.val() ?? this.generateShareId();
       const sharedRecipesRef = ref(this.db, `sharedRecipes/${shareId}`);
 
       const cleanedRecipe = cleanObject({
@@ -571,11 +579,13 @@ export class FirebaseRepository implements IRecipeRepository {
         recipeId,
         authorId: this.userId,
         authorName: this.auth.currentUser?.displayName || null,
-        authorEmail: this.auth.currentUser?.email || null,
         recipe: cleanedRecipe,
+        allowSave: mode === "save",
         createdAt: new Date().toISOString(),
         sharedAt: new Date().toISOString(),
       });
+
+      await set(mappingRef, shareId);
 
       return shareId;
     } catch (error) {
@@ -585,13 +595,30 @@ export class FirebaseRepository implements IRecipeRepository {
     }
   }
 
+  /** Desativa os links da receita: quem o abrir não vê mais nada. */
+  async unshareRecipe(recipeId: string): Promise<void> {
+    await this.ensureAuthenticated();
+
+    try {
+      const mappingRef = this.getUserShareRef(recipeId);
+      const shares: Partial<Record<ShareMode, string>> = (await get(mappingRef)).val() ?? {};
+      for (const shareId of Object.values(shares)) {
+        await remove(ref(this.db, `sharedRecipes/${shareId}`));
+      }
+      await remove(mappingRef);
+    } catch (error) {
+      throw new Error(this.formatError(error, "desativar link"));
+    }
+  }
+
   async getSharedRecipe(
     shareId: string,
   ): Promise<
     (Recipe & {
       authorId: string;
       authorName?: string | null;
-      authorEmail?: string | null;
+      sourceRecipeId?: string;
+      allowSave: boolean;
     }) | null
   > {
     try {
@@ -609,12 +636,14 @@ export class FirebaseRepository implements IRecipeRepository {
         userId: data.authorId,
         authorId: data.authorId,
         authorName: data.authorName || null,
-        authorEmail: data.authorEmail || null,
+        sourceRecipeId: data.recipeId,
+        allowSave: data.allowSave !== false,
         createdAt: new Date(data.createdAt),
       } as Recipe & {
         authorId: string;
         authorName?: string | null;
-        authorEmail?: string | null;
+        sourceRecipeId?: string;
+        allowSave: boolean;
       };
     } catch (error) {
       const errorMessage = this.formatError(
@@ -654,9 +683,7 @@ export class FirebaseRepository implements IRecipeRepository {
   }
 
   private generateShareId(): string {
-    return (
-      Math.random().toString(36).substring(2, 11) + Date.now().toString(36)
-    );
+    return crypto.randomUUID().replace(/-/g, "");
   }
 
   // Error handling helper

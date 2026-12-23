@@ -29,6 +29,7 @@ import BookDetail from "./pages/BookDetail";
 import BookRecipeView from "./pages/BookRecipeView";
 import BookRecipeEdit from "./pages/BookRecipeEdit";
 import JoinBook, { PENDING_INVITE_KEY } from "./pages/JoinBook";
+import { PENDING_SAVE_KEY } from "@/lib/recipeSharing";
 
 const queryClient = new QueryClient();
 
@@ -51,6 +52,8 @@ const HomeRoute = () => {
   if (isAuthenticated) {
     const pendingInvite = localStorage.getItem(PENDING_INVITE_KEY);
     if (pendingInvite) return <Navigate to={`/convite/${pendingInvite}`} replace />;
+    const pendingSave = sessionStorage.getItem(PENDING_SAVE_KEY);
+    if (pendingSave) return <Navigate to={`/compartilhar/${pendingSave}?salvar=1`} replace />;
     return <Index />;
   }
   return <Landing />;
