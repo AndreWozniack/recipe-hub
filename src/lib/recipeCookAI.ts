@@ -1,3 +1,4 @@
+import { aiError } from "@/lib/aiError";
 import { aiHeaders } from "@/lib/aiAuth";
 import { groupBySection } from "@/lib/sections";
 import { CookMode, CookModeStep, Recipe } from "@/types/recipe";
@@ -31,13 +32,7 @@ export async function generateStructuredCookMode(
   });
 
   if (!response.ok) {
-    const payload = (await response.json().catch(() => ({}))) as {
-      error?: string;
-      message?: string;
-    };
-    throw new Error(
-      payload.message || payload.error || "Erro ao gerar modo de preparo",
-    );
+    throw await aiError(response, "Erro ao gerar modo de preparo");
   }
 
   const parsed = (await response.json()) as CookMode;

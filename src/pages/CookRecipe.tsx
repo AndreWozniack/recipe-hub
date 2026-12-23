@@ -28,6 +28,7 @@ import {
   parseInstructionSteps,
 } from "@/lib/recipeCooking";
 import { generateStructuredCookMode } from "@/lib/recipeCookAI";
+import { QuotaError } from "@/lib/aiError";
 import { stepDurations } from "@/lib/stepTimers";
 import { useCookTimers } from "@/hooks/useCookTimers";
 import { useWakeLock } from "@/hooks/useWakeLock";
@@ -128,6 +129,9 @@ export default function CookRecipe() {
           error instanceof Error
             ? `${error.message} Usando estrutura local da receita.`
             : "Não foi possível gerar o preparo guiado com IA. Usando estrutura local.",
+          error instanceof QuotaError
+            ? { action: { label: "Ver plano", onClick: () => navigate("/perfil") } }
+            : undefined,
         );
       } finally {
         if (!cancelled) {
@@ -141,7 +145,7 @@ export default function CookRecipe() {
     return () => {
       cancelled = true;
     };
-  }, [recipe, updateRecipe]);
+  }, [recipe, updateRecipe, navigate]);
 
   if (loading) {
     return (

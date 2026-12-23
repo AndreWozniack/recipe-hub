@@ -1,4 +1,5 @@
 import { aiHeaders } from "@/lib/aiAuth";
+import { aiError } from "@/lib/aiError";
 import type { PhotoPayload } from "@/lib/photo";
 import { Category, Difficulty, Ingredient } from "@/types/recipe";
 
@@ -52,8 +53,7 @@ export async function parseRecipeWithAI(
     window.clearTimeout(timeoutId);
 
     if (!response.ok) {
-      const errorMessage = await extractErrorMessage(response);
-      throw new Error(errorMessage);
+      throw await aiError(response, `Erro ao processar receita (${response.status})`);
     }
 
     const parsedRecipe = (await response.json()) as AIRecipeResponse;
@@ -80,19 +80,6 @@ export async function parseRecipeWithAI(
   }
 }
 
-async function extractErrorMessage(response: Response): Promise<string> {
-  try {
-    const data = (await response.json()) as { error?: string; message?: string };
-    return (
-      data.error ||
-      data.message ||
-      `Erro ao processar receita (${response.status})`
-    );
-  } catch {
-    return `Erro ao processar receita (${response.status})`;
-  }
-}
-
 export async function parseRecipeFromUrl(url: string): Promise<AIRecipeResponse> {
   const urlEndpoint = __API_ENDPOINT__.replace("/parseRecipe", "/parseRecipeFromUrl");
 
@@ -110,8 +97,7 @@ export async function parseRecipeFromUrl(url: string): Promise<AIRecipeResponse>
     window.clearTimeout(timeoutId);
 
     if (!response.ok) {
-      const errorMessage = await extractErrorMessage(response);
-      throw new Error(errorMessage);
+      throw await aiError(response, `Erro ao processar receita (${response.status})`);
     }
 
     return normalizeAIResponse((await response.json()) as AIRecipeResponse);
@@ -145,7 +131,7 @@ export async function parseRecipeFromPhoto(photo: PhotoPayload): Promise<AIRecip
     });
 
     if (!response.ok) {
-      throw new Error(await extractErrorMessage(response));
+      throw await aiError(response, `Erro ao processar receita (${response.status})`);
     }
 
     return normalizeAIResponse((await response.json()) as AIRecipeResponse);
@@ -182,8 +168,7 @@ export async function convertTextToSteps(text: string): Promise<string[]> {
     window.clearTimeout(timeoutId);
 
     if (!response.ok) {
-      const errorMessage = await extractErrorMessage(response);
-      throw new Error(errorMessage);
+      throw await aiError(response, `Erro ao processar receita (${response.status})`);
     }
 
     const data = (await response.json()) as { steps: string[] };
