@@ -1,11 +1,11 @@
-// Teste das regras de docs/firebase-rules-books.json no emulador do Realtime Database.
-// Uso: firebase emulators:start --only database (porta 9000, rules = este JSON sem a chave _comment) e depois: node docs/books-rules.test.mjs
+// Teste das regras de docs/database.rules.json no emulador do Realtime Database.
+// Uso: firebase emulators:start --only database (porta 9000, rules = este JSON) e depois: node docs/books-rules.test.mjs
 // Requer: npm i -D @firebase/rules-unit-testing
 import { initializeTestEnvironment, assertFails, assertSucceeds } from "@firebase/rules-unit-testing";
 import fs from "fs";
 const env = await initializeTestEnvironment({
   projectId: "demo-test",
-  database: { host: "127.0.0.1", port: 9000, rules: JSON.stringify({ rules: JSON.parse(fs.readFileSync(new URL("./firebase-rules-books.json", import.meta.url), "utf8")).rules }) },
+  database: { host: "127.0.0.1", port: 9000, rules: JSON.stringify({ rules: JSON.parse(fs.readFileSync(new URL("./database.rules.json", import.meta.url), "utf8")).rules }) },
 });
 await env.clearDatabase();
 let pass = 0, fail = 0;
@@ -94,6 +94,21 @@ await t("foto grande demais é recusada", assertFails(db("ana").ref("recipeImage
 await t("conteúdo que não é JPEG é recusado", assertFails(db("ana").ref("recipeImages/ana/p3").set("<script>")));
 await t("objeto no lugar da foto é recusado", assertFails(db("ana").ref("recipeImages/ana/p4/x").set(photo)));
 await t("dono da foto apaga", assertSucceeds(db("ana").ref("recipeImages/ana/p1").remove()));
+
+// dados pessoais e receitas compartilhadas
+await t("dono grava os próprios dados", assertSucceeds(db("ana").ref("users/ana/recipes/1").set({ title: "Bolo" })));
+await t("dono grava plano e despensa", assertSucceeds(Promise.all([db("ana").ref("users/ana/mealPlan/seg").set("1"), db("ana").ref("users/ana/pantry/a").set({ name: "sal" })])));
+await t("outro NÃO lê dados alheios", assertFails(db("eve").ref("users/ana").get()));
+await t("outro NÃO escreve em dados alheios", assertFails(db("eve").ref("users/ana/recipes/1").remove()));
+await t("ninguém lista todos os usuários", assertFails(db("eve").ref("users").get()));
+await t("ninguém apaga a base", assertFails(db("eve").ref("/").remove()));
+const shared = { authorId: "ana", recipe: { title: "Bolo" }, createdAt: "x" };
+await t("autor compartilha", assertSucceeds(db("ana").ref("sharedRecipes/s1").set(shared)));
+await t("visitante sem login abre o link", assertSucceeds(anon.ref("sharedRecipes/s1").get()));
+await t("ninguém lista os compartilhamentos", assertFails(anon.ref("sharedRecipes").get()));
+await t("NÃO compartilha em nome de outro", assertFails(db("eve").ref("sharedRecipes/s2").set(shared)));
+await t("outro NÃO sobrescreve link", assertFails(db("eve").ref("sharedRecipes/s1").set({ ...shared, authorId: "eve" })));
+await t("visitante NÃO escreve", assertFails(anon.ref("sharedRecipes/s3").set(shared)));
 
 console.log(`\n${pass} ok, ${fail} falhas`);
 await env.cleanup();

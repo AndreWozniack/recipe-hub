@@ -1,6 +1,18 @@
 {
-  "_comment": "Blocos a MESCLAR nas regras atuais do Realtime Database (dentro de \"rules\"): livros compartilhados e fotos das receitas. Não substitua as regras existentes (users, sharedRecipes...).",
   "rules": {
+    "users": {
+      "$uid": {
+        ".read": "auth != null && auth.uid === $uid",
+        ".write": "auth != null && auth.uid === $uid"
+      }
+    },
+    "sharedRecipes": {
+      "$shareId": {
+        ".read": true,
+        ".write": "auth != null && ((!data.exists() && newData.child('authorId').val() === auth.uid) || (data.child('authorId').val() === auth.uid && (!newData.exists() || newData.child('authorId').val() === auth.uid)))",
+        ".validate": "newData.hasChildren(['authorId', 'recipe', 'createdAt'])"
+      }
+    },
     "books": {
       "$bookId": {
         ".read": "auth != null && root.child('books/' + $bookId + '/members/' + auth.uid).exists()",
