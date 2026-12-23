@@ -41,6 +41,7 @@ export function ImportRecipeDialog({ onRecipeImported, onQuickSave, shared }: Im
   const [loading, setLoading] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
+  const [fresh, setFresh] = useState(false);
   const navigate = useNavigate();
   const { user } = useAuth();
   const recent = open && onRecipeImported ? listRecentImports(user?.id) : [];
@@ -71,19 +72,19 @@ export function ImportRecipeDialog({ onRecipeImported, onQuickSave, shared }: Im
           toast.error("Cole a URL da receita");
           return;
         }
-        parsedRecipe = await parseRecipeFromUrl(recipeUrl.trim());
+        parsedRecipe = await parseRecipeFromUrl(recipeUrl.trim(), fresh || undefined);
       } else if (mode === "photo") {
         if (!photo) {
           toast.error("Escolha uma foto");
           return;
         }
-        parsedRecipe = await parseRecipeFromPhoto(await preparePhoto(photo));
+        parsedRecipe = await parseRecipeFromPhoto(await preparePhoto(photo), fresh || undefined);
       } else {
         if (!recipeText.trim()) {
           toast.error("Cole o texto da receita");
           return;
         }
-        parsedRecipe = await parseRecipeWithAI(recipeText);
+        parsedRecipe = await parseRecipeWithAI(recipeText, fresh || undefined);
       }
 
       // Guarda antes de salvar ou revisar: a cota já foi gasta.
@@ -98,6 +99,7 @@ export function ImportRecipeDialog({ onRecipeImported, onQuickSave, shared }: Im
       setRecipeText("");
       setRecipeUrl("");
       setPhoto(null);
+      setFresh(false);
       setOpen(false);
     } catch (error) {
       const message =
@@ -241,6 +243,17 @@ export function ImportRecipeDialog({ onRecipeImported, onQuickSave, shared }: Im
               {errorMessage}
             </div>
           )}
+
+          <label className="flex items-start gap-2 text-xs text-muted-foreground">
+            <input
+              type="checkbox"
+              className="mt-0.5"
+              checked={fresh}
+              disabled={loading}
+              onChange={(e) => setFresh(e.target.checked)}
+            />
+            <span>Gerar de novo. Sem marcar, um conteúdo já importado volta na hora e não gasta sua cota.</span>
+          </label>
 
           {recent.length > 0 && !loading && (
             <div className="space-y-1">
