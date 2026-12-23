@@ -31,7 +31,7 @@ import { useRecipes } from "@/contexts/RecipeContext";
 import { CATEGORIES, DIFFICULTY_LABELS } from "@/types/recipe";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
-import { exportRecipeToPDF } from "@/lib/exportPDF";
+import { ExportPdfDialog } from "@/components/recipes/ExportPdfDialog";
 import { Header } from "@/components/layout/Header";
 import { BookReader } from "@/components/reader/BookReader";
 import { RecipeJournal } from "@/components/recipes/RecipeJournal";
@@ -53,7 +53,7 @@ export default function RecipeDetail() {
   } = useRecipes();
 
   const recipe = recipes.find((item) => item.id === id) ?? null;
-  const [openDialog, setOpenDialog] = useState<"share" | "book" | null>(null);
+  const [openDialog, setOpenDialog] = useState<"share" | "book" | "pdf" | null>(null);
 
   // Porções escolhidas só valem para a receita aberta.
   const [chosenServings, setChosenServings] = useState<number | null>(null);
@@ -99,11 +99,6 @@ export default function RecipeDetail() {
       ? `/receita/${recipe.id}/fazer?porcoes=${servings}`
       : `/receita/${recipe.id}/fazer`;
 
-  const handleExportPDF = () => {
-    exportRecipeToPDF(recipe);
-    toast.success("Receita pronta para exportar como PDF!");
-  };
-
   const handleDelete = async () => {
     if (confirm(`Tem certeza que deseja excluir "${recipe.title}"?`)) {
       try {
@@ -133,7 +128,7 @@ export default function RecipeDetail() {
           Fazer<span className="hidden sm:inline"> receita</span>
         </span>
       </Button>
-      <Button variant="outline" size="sm" className="hidden sm:inline-flex" onClick={handleExportPDF}>
+      <Button variant="outline" size="sm" className="hidden sm:inline-flex" onClick={() => setOpenDialog("pdf")}>
         <Download className="mr-2 h-4 w-4" />
         PDF
       </Button>
@@ -156,7 +151,7 @@ export default function RecipeDetail() {
             <BookOpen className="mr-2 h-4 w-4" />
             Adicionar a um livro
           </DropdownMenuItem>
-          <DropdownMenuItem className="sm:hidden" onSelect={handleExportPDF}>
+          <DropdownMenuItem className="sm:hidden" onSelect={() => setOpenDialog("pdf")}>
             <Download className="mr-2 h-4 w-4" />
             Exportar PDF
           </DropdownMenuItem>
@@ -336,6 +331,12 @@ export default function RecipeDetail() {
         recipe={recipe}
         open={openDialog === "share"}
         onOpenChange={(open) => setOpenDialog(open ? "share" : null)}
+      />
+      <ExportPdfDialog
+        recipes={[recipe]}
+        title={recipe.title}
+        open={openDialog === "pdf"}
+        onOpenChange={(open) => setOpenDialog(open ? "pdf" : null)}
       />
       <AddToBookDialog
         recipe={recipe}

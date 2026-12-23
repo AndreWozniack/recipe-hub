@@ -1,12 +1,13 @@
 import { useCallback, useEffect, useState } from "react";
 import { RecipeImage } from "@/components/recipes/RecipeImage";
 import { Link, useNavigate, useParams } from "react-router-dom";
-import { ArrowLeft, ChefHat, Clock, Loader2, LogOut, Plus, Search, Trash2, UserMinus } from "lucide-react";
+import { ArrowLeft, ChefHat, Clock, FileDown, Loader2, LogOut, Plus, Search, Trash2, UserMinus } from "lucide-react";
 import { Header } from "@/components/layout/Header";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { BookShoppingList } from "@/components/books/BookShoppingList";
 import { InvitePanel } from "@/components/books/InvitePanel";
+import { ExportPdfDialog } from "@/components/recipes/ExportPdfDialog";
 import { PickRecipesDialog } from "@/components/books/PickRecipesDialog";
 import { useAuth } from "@/auth/AuthContext";
 import {
@@ -121,6 +122,19 @@ const BookDetail = () => {
             </Button>
             <PickRecipesDialog bookId={book.id} onAdded={() => void load()} />
           </div>
+        )}
+
+        {recipes.length > 0 && (
+          <ExportPdfDialog
+            recipes={[...recipes].sort((a, b) => a.title.localeCompare(b.title, "pt-BR"))}
+            title={book.name}
+            trigger={
+              <Button variant="outline" size="sm" className="gap-2">
+                <FileDown className="h-4 w-4" />
+                Livro em PDF
+              </Button>
+            }
+          />
         )}
 
         <div className="relative">
