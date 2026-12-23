@@ -27,6 +27,7 @@ export function toBookRecipePayload(recipe: RecipeInput | Recipe): RecipeInput {
     ingredients: recipe.ingredients ?? [],
     instructions: recipe.instructions ?? "",
     steps: recipe.steps,
+    ...(recipe.stepSections?.length && { stepSections: recipe.stepSections }),
     prepTime: recipe.prepTime,
     servings: recipe.servings,
     difficulty: recipe.difficulty,

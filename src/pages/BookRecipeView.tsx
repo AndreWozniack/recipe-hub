@@ -1,3 +1,4 @@
+import { Sectioned } from "@/components/recipes/Sectioned";
 import { useCallback, useEffect, useState } from "react";
 import { RecipeImage } from "@/components/recipes/RecipeImage";
 import { useNavigate, useParams } from "react-router-dom";
@@ -231,28 +232,32 @@ const BookRecipeView = () => {
 
         <section className="rounded-2xl bg-card p-6 shadow-card">
           <h2 className="font-display text-xl font-semibold">Ingredientes</h2>
-          <ul className="mt-3 space-y-2">
-            {recipe.ingredients.map((ing) => (
-              <li key={ing.id} className="flex gap-2">
-                <span className="font-medium">{[ing.quantity, ing.unit].filter(Boolean).join(" ")}</span>
-                <span>{ing.name}</span>
-              </li>
-            ))}
-          </ul>
+          <div className="mt-3">
+            <Sectioned items={recipe.ingredients} sectionOf={(i) => i.section} className="space-y-2">
+              {(ing) => (
+                <li key={ing.id} className="flex gap-2">
+                  <span className="font-medium">{[ing.quantity, ing.unit].filter(Boolean).join(" ")}</span>
+                  <span>{ing.name}</span>
+                </li>
+              )}
+            </Sectioned>
+          </div>
         </section>
 
         <section className="rounded-2xl bg-card p-6 shadow-card">
           <h2 className="font-display text-xl font-semibold">Modo de preparo</h2>
-          <ol className="mt-3 space-y-3">
-            {steps.map((step, index) => (
-              <li key={index} className="flex gap-3">
-                <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-primary/10 text-sm font-semibold text-primary">
-                  {index + 1}
-                </span>
-                <p>{step}</p>
-              </li>
-            ))}
-          </ol>
+          <div className="mt-3">
+            <Sectioned items={steps} sectionOf={(_, i) => recipe.stepSections?.[i]} as="ol" className="space-y-3">
+              {(step, index) => (
+                <li key={index} className="flex gap-3">
+                  <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-primary/10 text-sm font-semibold text-primary">
+                    {index + 1}
+                  </span>
+                  <p className="whitespace-pre-line">{step}</p>
+                </li>
+              )}
+            </Sectioned>
+          </div>
         </section>
       </div>
     </BookReader>

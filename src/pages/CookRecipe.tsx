@@ -1,3 +1,4 @@
+import { Sectioned } from "@/components/recipes/Sectioned";
 import { useEffect, useMemo, useState } from "react";
 import { useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { motion } from "framer-motion";
@@ -104,7 +105,7 @@ export default function CookRecipe() {
         const fallbackSteps = recipe.steps?.length
           ? recipe.steps.map((s, i) => ({
               id: `step-${i + 1}`,
-              title: `Passo ${i + 1}`,
+              title: recipe.stepSections?.[i] || `Passo ${i + 1}`,
               instruction: s,
               estimatedMinutes: undefined,
               ingredients: [],
@@ -238,16 +239,16 @@ export default function CookRecipe() {
                   <p className="text-sm font-medium text-foreground">Ingredientes</p>
                   <span className="text-xs text-muted-foreground">{effectiveServings} porções</span>
                 </div>
-                <ul className="mt-3 space-y-2 text-sm text-foreground">
-                  {adjustedIngredients.map((ingredient) => (
+                <Sectioned items={adjustedIngredients} sectionOf={(i) => i.section} className="mt-3 space-y-2 text-sm text-foreground">
+                  {(ingredient) => (
                     <li key={ingredient.id} className="rounded-xl bg-secondary/40 p-2.5">
                       <span className="font-medium">
                         {[ingredient.quantity, ingredient.unit].filter(Boolean).join(" ")}
                       </span>{" "}
                       {ingredient.name}
                     </li>
-                  ))}
-                </ul>
+                  )}
+                </Sectioned>
               </div>
             </div>
           </SheetContent>
@@ -356,18 +357,16 @@ export default function CookRecipe() {
                   {effectiveServings} porções
                 </span>
               </div>
-              <ul className="mt-4 space-y-3 text-sm text-foreground">
-                {adjustedIngredients.map((ingredient) => (
+              <Sectioned items={adjustedIngredients} sectionOf={(i) => i.section} className="mt-4 space-y-3 text-sm text-foreground">
+                {(ingredient) => (
                   <li key={ingredient.id} className="rounded-xl bg-secondary/40 p-3">
                     <span className="font-medium">
-                      {[ingredient.quantity, ingredient.unit]
-                        .filter(Boolean)
-                        .join(" ")}
+                      {[ingredient.quantity, ingredient.unit].filter(Boolean).join(" ")}
                     </span>{" "}
                     {ingredient.name}
                   </li>
-                ))}
-              </ul>
+                )}
+              </Sectioned>
             </div>
           </motion.aside>
 
