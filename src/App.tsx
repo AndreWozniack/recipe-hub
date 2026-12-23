@@ -1,3 +1,4 @@
+import { lazy, Suspense } from "react";
 import { Toaster } from "@/components/ui/toaster";
 import { Toaster as Sonner } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
@@ -38,6 +39,9 @@ initializeRepository({
   firebaseConfig: authConfig.firebaseConfig!,
 });
 
+// Só o dono usa: fica fora do pacote principal.
+const Admin = lazy(() => import("./pages/Admin"));
+
 const HomeRoute = () => {
   const { isAuthenticated, loading } = useAuth();
 
@@ -71,6 +75,16 @@ const App = () => (
             <BrowserRouter>
               <Routes>
               <Route path="/auth" element={<Auth />} />
+              <Route
+                path="/admin"
+                element={
+                  <ProtectedRoute>
+                    <Suspense fallback={null}>
+                      <Admin />
+                    </Suspense>
+                  </ProtectedRoute>
+                }
+              />
               <Route path="/importar" element={<ImportShared />} />
               <Route
                 path="/semana"
