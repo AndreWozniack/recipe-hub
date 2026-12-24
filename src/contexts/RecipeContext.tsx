@@ -5,6 +5,7 @@ import { ExtraShoppingItem, ShoppingListItem } from "@/data/repositories";
 import { useAuth } from "@/auth/AuthContext";
 import type { PantryItem } from "@/data/repositories/types";
 import type { MealPlan } from "@/lib/mealPlan";
+import type { ShoppingRow } from "@/lib/shoppingAggregate";
 
 interface RecipeContextType {
   recipes: Recipe[];
@@ -31,7 +32,8 @@ interface RecipeContextType {
   extraItems: ExtraShoppingItem[];
   addExtraItem: (text: string) => Promise<void>;
   removeExtraItem: (id: string) => Promise<void>;
-  getShoppingListIngredients: () => Ingredient[];
+  getShoppingListIngredients: () => ShoppingRow[];
+  organizeSavedIngredients: () => Promise<number>;
   setShoppingRecipes: (entries: ShoppingListItem[]) => Promise<void>;
   mealPlan: MealPlan;
   setMeal: (key: string, recipeId: string | null) => Promise<void>;

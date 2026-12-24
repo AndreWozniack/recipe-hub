@@ -1,4 +1,7 @@
 import { useState, useEffect, useCallback, useRef } from "react";
+import { identifyIngredientItems, useIngredientCatalog } from "@/lib/ingredientCatalog";
+import { organizeIngredients } from "@/lib/organizeIngredients";
+import type { ShoppingRow } from "@/lib/shoppingAggregate";
 import { loadOfflineData, saveOfflineData } from "@/lib/offlineCache";
 import type { PantryItem } from "@/data/repositories/types";
 import type { MealPlan } from "@/lib/mealPlan";
@@ -451,9 +454,25 @@ export function useRepository({ enabled = true, userId }: UseRepositoryOptions =
     [enabled, repository],
   );
 
-  const getShoppingListIngredients = useCallback((): Ingredient[] => {
-    return buildShoppingListIngredients(recipes, shoppingList);
-  }, [recipes, shoppingList]);
+  const catalog = useIngredientCatalog(enabled);
+
+  const getShoppingListIngredients = useCallback((): ShoppingRow[] => {
+    return buildShoppingListIngredients(recipes, shoppingList, catalog);
+  }, [recipes, shoppingList, catalog]);
+
+  /** Grava o item de compra nas receitas salvas. Não mexe no modo cozinha. */
+  const organizeSavedIngredients = useCallback(async () => {
+    if (!enabled) return 0;
+    const changes = await organizeIngredients(recipes, identifyIngredientItems);
+    for (const { id, ingredients } of changes) {
+      const updated = await repository.update(id, { ingredients });
+      if (updated) {
+        const normalized = normalizeRecipe(updated);
+        setRecipes((prev) => prev.map((recipe) => (recipe.id === id ? normalized : recipe)));
+      }
+    }
+    return changes.length;
+  }, [enabled, recipes, repository]);
 
   return {
     // State
@@ -486,6 +505,7 @@ export function useRepository({ enabled = true, userId }: UseRepositoryOptions =
     addPantryItem,
     removePantryItem,
     getShoppingListIngredients,
+    organizeSavedIngredients,
 
     // Utility
     refresh: loadData,

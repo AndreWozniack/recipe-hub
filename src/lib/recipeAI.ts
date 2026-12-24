@@ -201,6 +201,7 @@ export function normalizeAIResponse(
       quantity: ing.quantity || "",
       unit: ing.unit || "",
       ...(ing.section && { section: ing.section }),
+      ...(ing.item && { item: ing.item }),
     }),
   );
 

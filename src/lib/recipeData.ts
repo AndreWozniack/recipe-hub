@@ -1,6 +1,7 @@
 import { ShoppingListItem } from "@/data/repositories";
 import { Ingredient, Recipe } from "@/types/recipe";
-import { aggregateIngredients } from "@/lib/shoppingAggregate";
+import { aggregateIngredients, type ShoppingRow } from "@/lib/shoppingAggregate";
+import type { CatalogItem } from "@/lib/ingredientItems";
 
 export const normalizeRecipe = (recipe: Recipe): Recipe => ({
   ...recipe,
@@ -39,11 +40,12 @@ export const normalizeRecipe = (recipe: Recipe): Recipe => ({
 export function buildShoppingListIngredients(
   recipes: Recipe[],
   shoppingList: ShoppingListItem[],
-): Ingredient[] {
+  catalog: CatalogItem[] = [],
+): ShoppingRow[] {
   const all: Ingredient[] = [];
   shoppingList.forEach(({ recipeId, times = 1 }) => {
     const recipe = recipes.find((item) => item.id === recipeId);
     if (recipe) for (let i = 0; i < times; i++) all.push(...recipe.ingredients);
   });
-  return aggregateIngredients(all);
+  return aggregateIngredients(all, catalog);
 }
