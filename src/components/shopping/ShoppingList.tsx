@@ -15,6 +15,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { groupByAisle } from "@/lib/shoppingAggregate";
+import { needsOrganizing } from "@/lib/organizeIngredients";
 import { splitByPantry } from "@/lib/mealPlan";
 import { Checkbox } from "@/components/ui/checkbox";
 import { useRecipes } from "@/contexts/RecipeContext";
@@ -35,7 +36,23 @@ export function ShoppingList() {
     pantry,
     addPantryItem,
     removePantryItem,
+    recipes,
+    organizeSavedIngredients,
   } = useRecipes();
+  const [organizing, setOrganizing] = useState(false);
+  const unorganized = needsOrganizing(recipes).length;
+
+  const handleOrganize = async () => {
+    setOrganizing(true);
+    try {
+      const count = await organizeSavedIngredients();
+      toast.success(count === 1 ? "1 receita organizada" : `${count} receitas organizadas`);
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Erro ao organizar ingredientes");
+    } finally {
+      setOrganizing(false);
+    }
+  };
   const [newItem, setNewItem] = useState("");
 
   const [checkedItems, setCheckedItems] = useState<Set<string>>(() => {
@@ -278,6 +295,18 @@ export function ShoppingList() {
           </div>
         </div>
 
+        {unorganized > 0 && (
+          <div className="mt-4 flex flex-wrap items-center justify-between gap-2 rounded-xl bg-muted px-4 py-3 text-sm">
+            <span>
+              {unorganized === 1 ? "1 receita ainda pode repetir" : `${unorganized} receitas ainda podem repetir`}{" "}
+              itens na lista.
+            </span>
+            <Button size="sm" variant="outline" onClick={handleOrganize} disabled={organizing}>
+              {organizing ? "Organizando..." : "Organizar ingredientes"}
+            </Button>
+          </div>
+        )}
+
         <div className="mt-4 space-y-6">
           {groups.map(({ aisle, items }) => (
             <section key={aisle}>
@@ -315,6 +344,11 @@ export function ShoppingList() {
                             </>
                           )}
                           {ingredient.name}
+                          {ingredient.details && (
+                            <span className="block text-xs text-muted-foreground">
+                              {ingredient.details.join(" · ")}
+                            </span>
+                          )}
                         </label>
                         {isChecked && <Check className="h-4 w-4 text-accent" />}
                         <button

@@ -369,7 +369,11 @@ export function RecipeForm({
               <Input
                 placeholder="Ingrediente"
                 value={ingredient.name}
-                onChange={(e) => update({ ...ingredient, name: e.target.value })}
+                onChange={(e) => {
+                  // Outro nome, talvez outro item de compra.
+                  const { item: _, ...rest } = ingredient;
+                  update({ ...rest, name: e.target.value });
+                }}
               />
               <Input
                 placeholder="Qtd"
