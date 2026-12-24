@@ -56,6 +56,11 @@ Escolhido: **1 + 2**.
 - Sem catálogo (offline e sem cópia guardada), a lista funciona como hoje.
 - Marcações de "comprado" passam a ser por item; as atuais se perdem uma vez.
 
+## Receitas já salvas
+A lista de compras tem o botão "Organizar ingredientes": `POST /ingredients/identify`
+devolve o item de cada nome e o site grava nas receitas, sem refazer o modo cozinha.
+Conta como um uso de IA.
+
 ## Entregas
 1. Catálogo, IA e lista unificada. Já resolve as receitas salvas.
 2. Tela no painel admin para aprovar pendentes e juntar duplicados (o nome
