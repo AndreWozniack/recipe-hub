@@ -1,4 +1,10 @@
 import { Ingredient } from "@/types/recipe";
+import { itemFor, type CatalogItem } from "@/lib/ingredientItems";
+
+export interface ShoppingRow extends Ingredient {
+  /** Como o item aparece nas receitas */
+  details?: string[];
+}
 
 export const normalizeText = (value: string) =>
   value
@@ -14,7 +20,7 @@ const UNICODE_FRACTIONS: Record<string, number> = {
 
 /** Converte "2", "2,5", "1/2", "1 1/2", "½" em número. Retorna null se não for numérico. */
 export function parseQuantity(raw: string): number | null {
-  let text = (raw ?? "").trim().replace(",", ".");
+  let text = (raw ?? "").trim().replace(",", ".").replace(/^(\d+) e (\d+\/\d+)$/, "$1 $2");
   if (!text) return null;
 
   let total = 0;
@@ -68,6 +74,7 @@ const UNIT_TABLE: Array<[string[], UnitInfo]> = [
   [["pacote", "pacotes"], { canonical: "pacote", family: "other", factor: 1 }],
   [["fatia", "fatias"], { canonical: "fatia", family: "other", factor: 1 }],
   [["maco", "macos"], { canonical: "maço", family: "other", factor: 1 }],
+  [["cabeca", "cabecas"], { canonical: "cabeça", family: "other", factor: 1 }],
 ];
 
 const UNIT_LOOKUP = new Map<string, UnitInfo>();
@@ -102,65 +109,126 @@ function displayMeasure(family: Family, base: number, fallbackUnit: string): { q
   return { quantity: formatQuantity(base), unit: fallbackUnit };
 }
 
-interface Bucket {
-  name: string;
+/** "2" vira [2, 2]; "2 a 3" vira [2, 3]. */
+function parseRange(raw: string): [number, number] | null {
+  const parts = (raw ?? "").split(/\s+(?:a|ou|até)\s+|\s*[-–]\s*/).map(parseQuantity);
+  if (parts.length > 2 || parts.some((p) => p === null)) return null;
+  return [parts[0]!, parts[parts.length - 1]!];
+}
+
+const PLURALS: Record<string, string> = {
+  dente: "dentes", cabeça: "cabeças", xícara: "xícaras", lata: "latas", pacote: "pacotes",
+  fatia: "fatias", maço: "maços", pitada: "pitadas", "colher de sopa": "colheres de sopa",
+  "colher de chá": "colheres de chá", "colher de sobremesa": "colheres de sobremesa",
+};
+
+interface Measure {
   family: Family;
   canonicalUnit: string;
   displayUnit: string;
-  base: number;
-  hasNumeric: boolean;
-  textQuantity: string;
-  key: string;
+  min: number;
+  max: number;
 }
 
-/** Soma ingredientes equivalentes (nome sem plural/acento + mesma família de unidade). */
-export function aggregateIngredients(source: Ingredient[]): Ingredient[] {
+interface Bucket {
+  key: string;
+  name: string;
+  item?: string;
+  measures: Map<string, Measure>;
+  /** Quantidades que não dá para somar, como estão escritas */
+  texts: string[];
+  details: string[];
+}
+
+function formatMeasure({ family, canonicalUnit, displayUnit, min, max }: Measure, joined: boolean) {
+  const high = displayMeasure(family, max, displayUnit);
+  let quantity = high.quantity;
+  if (min !== max) {
+    const low = displayMeasure(family, min, displayUnit);
+    quantity = `${low.unit === high.unit ? low.quantity : `${low.quantity} ${low.unit}`} a ${high.quantity}`;
+  }
+  // Junto de outras medidas, a unidade precisa concordar e "un" some.
+  let unit = high.unit;
+  if (joined && family === "other") unit = canonicalUnit === "un" ? "" : (max > 1 && PLURALS[canonicalUnit]) || canonicalUnit;
+  return { quantity, unit };
+}
+
+/** Uma linha por item de compra; sem item conhecido, por nome e família de unidade. */
+export function aggregateIngredients(source: Ingredient[], catalog: CatalogItem[] = []): ShoppingRow[] {
   const buckets = new Map<string, Bucket>();
 
   for (const ingredient of source) {
     const name = ingredient.name?.trim();
     if (!name) continue;
 
-    const unit = resolveUnit(ingredient.unit ?? "");
-    const qty = parseQuantity(ingredient.quantity ?? "");
+    const item = itemFor(ingredient, catalog);
+    // "Cabeças de alho" sem unidade: a unidade está no começo do nome.
+    const fromName = ingredient.unit?.trim() ? "" : (/^(cabe[cç]a|dente)s? de /i.exec(name)?.[1] ?? "");
+    const rawUnit = ingredient.unit?.trim() || fromName;
+    const unit = resolveUnit(rawUnit);
     const unitKey = unit.family === "other" ? unit.canonical : unit.family;
-    const key = `${singularize(name)}|${unitKey}`;
+    const key = item ? singularize(item) : `${singularize(name)}|${unitKey}`;
 
-    const bucket = buckets.get(key);
+    let bucket = buckets.get(key);
     if (!bucket) {
-      buckets.set(key, {
-        name,
-        family: unit.family,
-        canonicalUnit: unit.canonical,
-        displayUnit: ingredient.unit?.trim() ?? "",
-        base: qty !== null ? qty * unit.factor : 0,
-        hasNumeric: qty !== null,
-        textQuantity: qty === null ? (ingredient.quantity ?? "").trim() : "",
+      bucket = {
         key,
-      });
+        name: item ? item.charAt(0).toUpperCase() + item.slice(1) : name,
+        item,
+        measures: new Map(),
+        texts: [],
+        details: [],
+      };
+      buckets.set(key, bucket);
+    }
+    if (item && singularize(name) !== singularize(item) && !bucket.details.includes(name.toLowerCase())) {
+      bucket.details.push(name.toLowerCase());
+    }
+
+    const quantity = (ingredient.quantity ?? "").trim();
+    const range = parseRange(quantity);
+    if (!range) {
+      const text = [quantity, ingredient.unit?.trim()].filter(Boolean).join(" ");
+      if (quantity && !bucket.texts.includes(text)) bucket.texts.push(text);
       continue;
     }
-
-    if (qty !== null) {
-      bucket.base += qty * unit.factor;
-      bucket.hasNumeric = true;
-    } else if (!bucket.textQuantity) {
-      bucket.textQuantity = (ingredient.quantity ?? "").trim();
-    }
+    const measure = bucket.measures.get(unitKey) ?? {
+      family: unit.family,
+      canonicalUnit: unit.canonical,
+      displayUnit: rawUnit,
+      min: 0,
+      max: 0,
+    };
+    measure.min += range[0] * unit.factor;
+    measure.max += range[1] * unit.factor;
+    bucket.measures.set(unitKey, measure);
   }
 
   return Array.from(buckets.values())
-    .map((bucket): Ingredient => {
-      if (!bucket.hasNumeric) {
-        return {
-          id: bucket.key,
-          name: bucket.name,
-          quantity: bucket.textQuantity,
-          unit: bucket.displayUnit,
-        };
+    .map((bucket): ShoppingRow => {
+      const measures = Array.from(bucket.measures.values());
+      const joined = measures.length + bucket.texts.length > 1;
+      let quantity: string;
+      let unit = "";
+      if (!joined && measures.length === 1) {
+        ({ quantity, unit } = formatMeasure(measures[0], false));
+      } else {
+        quantity = [
+          ...measures.map((m) => {
+            const formatted = formatMeasure(m, true);
+            return [formatted.quantity, formatted.unit].filter(Boolean).join(" ");
+          }),
+          ...bucket.texts,
+        ].join(" + ");
       }
-      const { quantity, unit } = displayMeasure(bucket.family, bucket.base, bucket.displayUnit);
-      return { id: bucket.key, name: bucket.name, quantity, unit };
+      return {
+        id: bucket.key,
+        name: bucket.name,
+        quantity,
+        unit,
+        ...(bucket.item && { item: bucket.item }),
+        ...(bucket.details.length && { details: bucket.details }),
+      };
     })
     .sort((a, b) => a.name.localeCompare(b.name, "pt-BR"));
 }
@@ -203,8 +271,8 @@ export function categorizeIngredient(name: string): Aisle {
   return "Outros";
 }
 
-export function groupByAisle(items: Ingredient[]): Array<{ aisle: Aisle; items: Ingredient[] }> {
-  const groups = new Map<Aisle, Ingredient[]>();
+export function groupByAisle<T extends Ingredient>(items: T[]): Array<{ aisle: Aisle; items: T[] }> {
+  const groups = new Map<Aisle, T[]>();
   items.forEach((item) => {
     const aisle = categorizeIngredient(item.name);
     groups.set(aisle, [...(groups.get(aisle) ?? []), item]);

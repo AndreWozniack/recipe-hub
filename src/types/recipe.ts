@@ -18,6 +18,8 @@ export interface Ingredient {
   unit: string;
   /** Divisão a que pertence, ex: "Para a farofa" */
   section?: string;
+  /** O que se compra, ex: "alho" */
+  item?: string;
 }
 
 export interface CookModeStep {

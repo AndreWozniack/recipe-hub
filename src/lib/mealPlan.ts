@@ -38,10 +38,12 @@ export function countRecipes(plan: MealPlan, days: string[]): Record<string, num
   return counts;
 }
 
-export function splitByPantry(items: Ingredient[], pantry: PantryItem[]) {
+export function splitByPantry<T extends Ingredient>(items: T[], pantry: PantryItem[]) {
   const owned = new Set(pantry.map((item) => singularize(item.name)));
+  const has = (item: Ingredient) =>
+    owned.has(singularize(item.name)) || Boolean(item.item && owned.has(singularize(item.item)));
   return {
-    needed: items.filter((item) => !owned.has(singularize(item.name))),
-    atHome: items.filter((item) => owned.has(singularize(item.name))),
+    needed: items.filter((item) => !has(item)),
+    atHome: items.filter(has),
   };
 }
