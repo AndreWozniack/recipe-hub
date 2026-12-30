@@ -26,18 +26,18 @@ export const PAGES: MarketingPageData[] = [
   {
     path: "/",
     label: "Início",
-    title: "Hub Receitas: seu livro de receitas digital",
+    title: "Hub Receitas: o livro de receitas digital da sua família",
     description:
-      "Guarde em um só lugar as receitas da internet e as de família. Importe por link ou foto e monte a lista de compras.",
-    h1: "Seu livro de receitas digital, sempre com você",
+      "Guarde receitas por link ou foto do caderno, consulte sem bagunça, ajuste porções e compartilhe livros e listas de compras com a família.",
+    h1: "As receitas da sua família em um livro fácil de abrir e dividir",
     intro:
-      "O Hub Receitas reúne as receitas salvas na internet, as do caderno e as que a família manda no celular. Você encontra quando precisa, cozinha com elas e leva a lista pronta para o mercado.",
-    cta: "Começar meu livro",
+      "Reúna em um só lugar os links salvos, as páginas do caderno antigo e os pratos que todo mundo pede. Folheie sem propaganda na hora de cozinhar, aumente as porções em um toque e compartilhe com quem cozinha com você.",
+    cta: "Começar meu livro grátis",
     stepsTitle: "Como funciona",
     steps: [
-      { title: "Coloque a receita", text: "Cole um link ou um texto, tire uma foto ou digite você mesmo." },
-      { title: "Confira e guarde", text: "Ingredientes e modo de preparo vêm separados. Ajuste o que quiser." },
-      { title: "Cozinhe", text: "Abra no celular, siga o passo a passo e monte a lista de compras." },
+      { title: "Coloque a receita", text: "Cole um link ou um texto, tire uma foto do caderno ou digite você mesmo." },
+      { title: "Ingredientes e passos vêm separados", text: "Revise rapidamente, ajuste o que preferir e salve no seu livro." },
+      { title: "Cozinhe ou compartilhe", text: "Abra na bancada, aumente as porções e mande para a família ou para o mercado." },
     ],
     demo: {
       from: "Um link, uma foto ou um texto",
@@ -46,6 +46,11 @@ export const PAGES: MarketingPageData[] = [
       output: ["Bolo de cenoura", "3 cenouras · 4 ovos · 2 xícaras de farinha", "1. Bata no liquidificador…"],
     },
     faq: [
+      {
+        question: "Minha família precisa criar conta para ver uma receita?",
+        answer:
+          "Não para ver uma receita enviada por link: ela abre na hora no navegador. Se quiserem montar um livro juntos e adicionar receitas, basta aceitar seu convite.",
+      },
       COST,
       {
         question: "Preciso instalar alguma coisa?",
