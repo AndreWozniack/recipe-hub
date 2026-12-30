@@ -6,9 +6,16 @@ const auth = vi.hoisted(() => ({
 
 vi.mock("firebase/app", () => ({ getApp: () => ({}) }));
 vi.mock("firebase/auth", () => ({ getAuth: () => auth }));
+const appCheck = vi.hoisted(() => ({ init: vi.fn(() => ({})), getToken: vi.fn() }));
+vi.mock("firebase/app-check", () => ({
+  initializeAppCheck: appCheck.init,
+  getToken: appCheck.getToken,
+  ReCaptchaEnterpriseProvider: class {},
+}));
 
 import { convertTextToSteps, parseRecipeFromPhoto, parseRecipeFromUrl, parseRecipeWithAI } from "@/lib/recipeAI";
 import { generateStructuredCookMode } from "@/lib/recipeCookAI";
+import { aiHeaders } from "@/lib/aiAuth";
 
 const calls = [
   ["parseRecipeFromPhoto", () => parseRecipeFromPhoto({ image: "abc", mediaType: "image/jpeg" })],
@@ -26,6 +33,67 @@ function stubFetch() {
   vi.stubGlobal("fetch", fetchMock);
   return fetchMock;
 }
+
+describe("App Check", () => {
+  afterEach(() => {
+    auth.currentUser = null;
+    vi.resetModules();
+    appCheck.getToken.mockReset();
+  });
+
+  // Módulo novo a cada caso: o App Check é iniciado uma vez por página.
+  const headers = async (siteKey: string) => {
+    auth.currentUser = { getIdToken: async () => "tok" };
+    const { initAppCheck } = await import("@/lib/appCheck");
+    initAppCheck({} as never, siteKey);
+    return (await import("@/lib/aiAuth")).aiHeaders();
+  };
+
+  it("sem chave cadastrada não envia o cabeçalho", async () => {
+    expect(await headers("")).not.toHaveProperty("X-Firebase-AppCheck");
+    expect(appCheck.getToken).not.toHaveBeenCalled();
+  });
+
+  it("visitante não carrega o reCAPTCHA: só o primeiro pedido à API", async () => {
+    appCheck.init.mockClear();
+    const { appCheckHeader, initAppCheck } = await import("@/lib/appCheck");
+    initAppCheck({} as never, "chave");
+    expect(appCheck.init).not.toHaveBeenCalled();
+    appCheck.getToken.mockResolvedValue({ token: "t" });
+    await appCheckHeader();
+    await appCheckHeader();
+    expect(appCheck.init).toHaveBeenCalledTimes(1);
+  });
+
+  it("com chave envia o token do app", async () => {
+    appCheck.getToken.mockResolvedValue({ token: "app-tok" });
+    expect((await headers("chave"))["X-Firebase-AppCheck"]).toBe("app-tok");
+  });
+
+  it("falha do reCAPTCHA não impede o pedido: quem decide é a API", async () => {
+    appCheck.getToken.mockRejectedValue(new Error("bloqueado"));
+    expect(await headers("chave")).not.toHaveProperty("X-Firebase-AppCheck");
+  });
+});
+
+describe("token depois de confirmar o e-mail", () => {
+  afterEach(() => {
+    auth.currentUser = null;
+  });
+
+  it.each([
+    [false, "novo"],
+    [true, "velho"],
+  ])("claim email_verified=%s usa o token %s", async (claim, expected) => {
+    auth.currentUser = {
+      emailVerified: true,
+      getIdTokenResult: async () => ({ claims: { email_verified: claim } }),
+      getIdToken: async (force?: boolean) => (force ? "novo" : "velho"),
+    } as never;
+
+    expect((await aiHeaders()).Authorization).toBe(`Bearer ${expected}`);
+  });
+});
 
 describe("chamadas de IA autenticadas", () => {
   afterEach(() => {

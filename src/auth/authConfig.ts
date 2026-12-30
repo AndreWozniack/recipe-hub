@@ -28,6 +28,12 @@ const firebaseConfig = {
 };
 
 /**
+ * Chave de site do reCAPTCHA Enterprise usada pelo App Check. É pública.
+ * Vazia = App Check desligado.
+ */
+export const APP_CHECK_SITE_KEY = "6LegA1UuAAAAAM-sT4yNRjhWdMh5wfwnF5k7PeSr";
+
+/**
  * Custom backend configuration (for future use)
  */
 export const customConfig: AuthConfig = {

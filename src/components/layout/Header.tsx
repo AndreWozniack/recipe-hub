@@ -14,6 +14,7 @@ import {
 import { useToast } from "@/hooks/use-toast";
 import { ThemeToggle } from "@/components/layout/ThemeToggle";
 import { AdminMenuItem } from "@/components/layout/AdminMenuItem";
+import { VerifyEmailBanner } from "@/components/auth/VerifyEmailBanner";
 
 export function Header() {
   const location = useLocation();
@@ -161,6 +162,7 @@ export function Header() {
           )}
         </nav>
       </div>
+      <VerifyEmailBanner />
     </header>
   );
 }
