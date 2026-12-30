@@ -31,6 +31,8 @@ export interface IAuthProvider {
   signInWithEmail(email: string, password: string): Promise<AuthUser>;
   signUpWithEmail(email: string, password: string): Promise<AuthUser>;
 
+  sendPasswordReset(email: string): Promise<void>;
+
   // Sign out
   signOut(): Promise<void>;
 }
