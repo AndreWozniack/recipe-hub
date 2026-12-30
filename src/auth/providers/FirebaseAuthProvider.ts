@@ -6,6 +6,7 @@ import {
   signInWithPopup,
   signInWithEmailAndPassword,
   createUserWithEmailAndPassword,
+  sendEmailVerification,
   signOut as firebaseSignOut,
   onAuthStateChanged as firebaseOnAuthStateChanged,
   User as FirebaseUser,
@@ -20,6 +21,7 @@ function mapFirebaseUser(user: FirebaseUser | null): AuthUser | null {
     email: user.email,
     displayName: user.displayName,
     photoURL: user.photoURL,
+    emailVerified: user.emailVerified,
   };
 }
 
@@ -35,6 +37,7 @@ export class FirebaseAuthProvider implements IAuthProvider {
 
     this.app = getOrCreateFirebaseApp(config.firebaseConfig);
     this.auth = getAuth(this.app);
+    this.auth.languageCode = "pt-BR"; // idioma dos e-mails enviados pelo Firebase
     this.googleProvider = new GoogleAuthProvider();
   }
 
@@ -68,6 +71,8 @@ export class FirebaseAuthProvider implements IAuthProvider {
       email,
       password,
     );
+    // Falha no envio não desfaz o cadastro: o aviso no topo deixa reenviar.
+    await sendEmailVerification(result.user).catch((error) => console.error(error));
     const user = mapFirebaseUser(result.user);
     if (!user) throw new Error("Failed to sign up");
     return user;

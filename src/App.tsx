@@ -7,7 +7,9 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { BrowserRouter, Routes, Route, Navigate } from "react-router-dom";
 import { RecipeProvider } from "@/contexts/RecipeContext";
 import { AuthProvider } from "@/auth/AuthContext";
-import { authConfig } from "@/auth/authConfig";
+import { APP_CHECK_SITE_KEY, authConfig } from "@/auth/authConfig";
+import { getOrCreateFirebaseApp } from "@/lib/firebase";
+import { initAppCheck } from "@/lib/appCheck";
 import { initializeRepository } from "@/data/repositories";
 import { ProtectedRoute } from "@/components/auth/ProtectedRoute";
 import { ErrorBoundary } from "@/components/ErrorBoundary";
@@ -38,6 +40,8 @@ import JoinBook, { PENDING_INVITE_KEY } from "./pages/JoinBook";
 import { PENDING_SAVE_KEY } from "@/lib/recipeSharing";
 
 const queryClient = new QueryClient();
+
+initAppCheck(getOrCreateFirebaseApp(authConfig.firebaseConfig!), APP_CHECK_SITE_KEY);
 
 initializeRepository({
   provider: "firebase",
