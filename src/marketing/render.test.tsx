@@ -33,6 +33,18 @@ describe("buildSite", () => {
     expect(files["sitemap.xml"].match(/<loc>/g)).toHaveLength(4);
   });
 
+  it("inclui a primeira receita e o livro da família no HTML estático da home", () => {
+    const html = files["index.html"];
+    expect(html).toContain("Receitas da Família");
+    expect(html).toContain("Lasanha de domingo da Vó Lúcia");
+  });
+
+  it("usa modo claro por padrão sem seguir prefers-color-scheme: dark automaticamente", () => {
+    const html = files["index.html"];
+    expect(html).not.toContain("prefers-color-scheme: dark");
+    expect(html).toContain('if (theme === "dark") document.documentElement.classList.add("dark")');
+  });
+
   it("escapa texto nos atributos", () => {
     const html = buildSite(template, [{ ...PAGES[0], description: 'Doce & "salgado" $&' }])["index.html"];
     expect(html).toContain('content="Doce &amp; &quot;salgado&quot; $&amp;"');
