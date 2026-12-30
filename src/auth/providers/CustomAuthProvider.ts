@@ -102,6 +102,10 @@ export class CustomAuthProvider implements IAuthProvider {
     );
   }
 
+  async sendPasswordReset(email: string): Promise<void> {
+    throw new Error("CustomAuthProvider.sendPasswordReset() not implemented.");
+  }
+
   async signOut(): Promise<void> {
     // TODO: Call your backend to invalidate session
     // await fetch(`${this.baseUrl}/logout`, { method: 'POST' });

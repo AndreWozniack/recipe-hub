@@ -14,6 +14,7 @@ interface AuthContextType extends AuthState {
   signInWithGoogle: () => Promise<void>;
   signInWithEmail: (email: string, password: string) => Promise<void>;
   signUpWithEmail: (email: string, password: string) => Promise<void>;
+  resetPassword: (email: string) => Promise<void>;
   signOut: () => Promise<void>;
   isAuthenticated: boolean;
 }
@@ -103,6 +104,13 @@ export function AuthProvider({ children, config }: AuthProviderProps) {
     [provider],
   );
 
+  const resetPassword = useCallback(
+    async (email: string) => {
+      await provider?.sendPasswordReset(email);
+    },
+    [provider],
+  );
+
   const signOut = useCallback(async () => {
     if (!provider) return;
     setError(null);
@@ -122,6 +130,7 @@ export function AuthProvider({ children, config }: AuthProviderProps) {
     signInWithGoogle,
     signInWithEmail,
     signUpWithEmail,
+    resetPassword,
     signOut,
     isAuthenticated: !!user,
   };

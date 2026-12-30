@@ -7,6 +7,7 @@ import {
   signInWithEmailAndPassword,
   createUserWithEmailAndPassword,
   sendEmailVerification,
+  sendPasswordResetEmail,
   signOut as firebaseSignOut,
   onAuthStateChanged as firebaseOnAuthStateChanged,
   User as FirebaseUser,
@@ -76,6 +77,10 @@ export class FirebaseAuthProvider implements IAuthProvider {
     const user = mapFirebaseUser(result.user);
     if (!user) throw new Error("Failed to sign up");
     return user;
+  }
+
+  async sendPasswordReset(email: string): Promise<void> {
+    await sendPasswordResetEmail(this.auth, email);
   }
 
   async signOut(): Promise<void> {

@@ -31,6 +31,7 @@ export default function Auth() {
     signInWithGoogle,
     signInWithEmail,
     signUpWithEmail,
+    resetPassword,
     loading,
     error,
     isAuthenticated,
@@ -97,6 +98,30 @@ export default function Auth() {
         variant: "destructive",
       });
     }
+  };
+
+  const handleForgotPassword = async () => {
+    if (!email.trim()) {
+      toast({ title: "Digite seu e-mail", description: "Preencha o campo acima e toque de novo." });
+      return;
+    }
+    try {
+      await resetPassword(email.trim());
+    } catch (err) {
+      // "Conta não encontrada" recebe a mesma resposta, para não revelar quem tem cadastro.
+      if ((err as { code?: string }).code !== "auth/user-not-found") {
+        toast({
+          title: "Não foi possível enviar",
+          description: "Confira o e-mail digitado ou tente de novo em alguns minutos.",
+          variant: "destructive",
+        });
+        return;
+      }
+    }
+    toast({
+      title: "Confira seu e-mail",
+      description: "Se houver uma conta com esse endereço, enviamos um link para criar outra senha. Veja também o spam.",
+    });
   };
 
   const handleEmailSignUp = async (e: React.FormEvent) => {
@@ -311,6 +336,15 @@ export default function Auth() {
                 </div>
                 <Button type="submit" className="w-full" disabled={loading}>
                   {loading ? "Entrando..." : "Acessar meu acervo"}
+                </Button>
+                <Button
+                  type="button"
+                  variant="link"
+                  className="h-auto w-full p-0 text-sm"
+                  onClick={handleForgotPassword}
+                  disabled={loading}
+                >
+                  Esqueci minha senha
                 </Button>
               </form>
             </TabsContent>
