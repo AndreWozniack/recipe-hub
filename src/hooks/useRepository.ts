@@ -147,7 +147,7 @@ export function useRepository({ enabled = true, userId }: UseRepositoryOptions =
 
   // Recipe operations
   const addRecipe = useCallback(
-    async (recipe: Omit<Recipe, "id" | "createdAt">) => {
+    async (recipe: Omit<Recipe, "id" | "createdAt">, options?: { skipCookMode?: boolean }) => {
       if (!enabled) {
         throw new Error("Usuário não autenticado");
       }
@@ -157,7 +157,7 @@ export function useRepository({ enabled = true, userId }: UseRepositoryOptions =
         const normalizedRecipe = normalizeRecipe(newRecipe);
         setRecipes((prev) => [normalizedRecipe, ...prev]);
         setError(null);
-        void persistCookMode(normalizedRecipe);
+        if (!options?.skipCookMode) void persistCookMode(normalizedRecipe);
         return newRecipe;
       } catch (err) {
         const message =
