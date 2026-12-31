@@ -52,6 +52,36 @@ export const fetchOverview = () => get<Overview>("/admin/overview");
 
 export const fetchAccount = (uid: string) => get<AccountDetail>(`/admin/user?uid=${encodeURIComponent(uid)}`);
 
+export interface CatalogEntry {
+  id: string;
+  name: string;
+  aliases: string[];
+}
+
+export interface CatalogQueue {
+  pending: CatalogEntry[];
+  approved: CatalogEntry[];
+}
+
+export type CatalogReview =
+  | { action: "approve"; id: string; name?: string }
+  | { action: "reject"; id: string }
+  | { action: "merge"; id: string; into: string };
+
+export const fetchCatalogQueue = () => get<CatalogQueue>("/admin/ingredients");
+
+export async function reviewCatalogItem(review: CatalogReview): Promise<void> {
+  const response = await fetch(__API_ENDPOINT__.replace("/parseRecipe", "/admin/ingredients"), {
+    method: "POST",
+    headers: await aiHeaders(),
+    body: JSON.stringify(review),
+  });
+  if (!response.ok) {
+    const body = await response.json().catch(() => ({}));
+    throw new AdminError(response.status, body.error ?? "Erro ao salvar.");
+  }
+}
+
 const checks = new Map<string, Promise<boolean>>();
 
 /** Uma consulta por conta e sessão; qualquer falha conta como "não". */
