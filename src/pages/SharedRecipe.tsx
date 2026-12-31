@@ -1,3 +1,4 @@
+import { SharedList } from "@/components/recipes/SharedList";
 import { Sectioned } from "@/components/recipes/Sectioned";
 import { useState, useEffect, useRef } from "react";
 import { RecipeImage } from "@/components/recipes/RecipeImage";
@@ -16,6 +17,7 @@ type Shared = Recipe & {
   authorName?: string | null;
   sourceRecipeId?: string;
   allowSave: boolean;
+  recipes?: Recipe[];
 };
 
 interface SharedRecipeRepository {
@@ -104,7 +106,7 @@ export default function SharedRecipe() {
 
   // Voltou do login: conclui o "salvar" que a pessoa pediu antes de entrar.
   useEffect(() => {
-    if (!isAuthenticated || recipesLoading || !recipe || autoSaved.current) return;
+    if (!isAuthenticated || recipesLoading || !recipe || recipe.recipes || autoSaved.current) return;
     const pending = sessionStorage.getItem(PENDING_SAVE_KEY);
     sessionStorage.removeItem(PENDING_SAVE_KEY);
     if (pending !== shareId || !params.has("salvar")) return;
@@ -137,6 +139,20 @@ export default function SharedRecipe() {
           </p>
           <Button onClick={() => navigate("/")}>Ir para o início</Button>
         </div>
+      </div>
+    );
+  }
+
+  if (recipe.recipes) {
+    return (
+      <div className="min-h-screen bg-background">
+        <SharedList
+          shareId={shareId!}
+          title={recipe.title}
+          authorId={recipe.authorId}
+          authorName={recipe.authorName}
+          recipes={recipe.recipes}
+        />
       </div>
     );
   }

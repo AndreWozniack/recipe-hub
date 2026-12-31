@@ -12,7 +12,10 @@ interface RecipeContextType {
   folders: RecipeFolder[];
   loading: boolean;
   error: Error | null;
-  addRecipe: (recipe: Omit<Recipe, "id" | "createdAt">) => Promise<Recipe>;
+  addRecipe: (
+    recipe: Omit<Recipe, "id" | "createdAt">,
+    options?: { skipCookMode?: boolean },
+  ) => Promise<Recipe>;
   updateRecipe: (
     id: string,
     recipe: Partial<Recipe>,

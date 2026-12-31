@@ -2,7 +2,7 @@ import { useState } from "react";
 import { preparePhoto } from "@/lib/photo";
 import type { SharedContent } from "@/lib/shareTarget";
 import { shareIdFromUrl } from "@/lib/recipeSharing";
-import { useNavigate } from "react-router-dom";
+import { Link as RouterLink, useNavigate } from "react-router-dom";
 import { Loader2, Wand2, Link, FileText, Camera } from "lucide-react";
 import {
   Dialog,
@@ -242,6 +242,14 @@ export function ImportRecipeDialog({ onRecipeImported, onQuickSave, shared }: Im
             <div className="rounded-lg border border-destructive/20 bg-destructive/5 p-3 text-sm text-destructive">
               {errorMessage}
             </div>
+          )}
+
+          {!loading && (
+            <p className="text-sm">
+              <RouterLink className="text-primary underline" to="/importar-lote">
+                Importar várias de uma vez
+              </RouterLink>
+            </p>
           )}
 
           <label className="flex items-start gap-2 text-xs text-muted-foreground">

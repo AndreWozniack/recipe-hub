@@ -10,21 +10,25 @@ import {
 import { Button } from "@/components/ui/button";
 import { Recipe } from "@/types/recipe";
 import { BookSummary } from "@/types/book";
-import { addRecipeToBook, listMyBooks } from "@/data/books";
+import { listMyBooks } from "@/data/books";
+import { sendToBook, sentMessage } from "@/lib/sendToBook";
 import { canEditRecipes } from "@/lib/bookPermissions";
 import { Link } from "react-router-dom";
 import { toast } from "sonner";
 
 interface Props {
-  recipe: Recipe;
+  recipes: Recipe[];
   open: boolean;
   onOpenChange: (open: boolean) => void;
+  onSent?: () => void;
 }
 
-/** Compartilha uma receita da biblioteca pessoal em um livro compartilhado (cópia). */
-export function AddToBookDialog({ recipe, open, onOpenChange }: Props) {
+/** Copia receitas da biblioteca pessoal para um livro compartilhado. */
+export function AddToBookDialog({ recipes, open, onOpenChange, onSent }: Props) {
   const [books, setBooks] = useState<BookSummary[] | null>(null);
   const [savingId, setSavingId] = useState<string | null>(null);
+  const [done, setDone] = useState(0);
+  const single = recipes.length === 1 ? recipes[0] : null;
 
   useEffect(() => {
     if (!open) return;
@@ -40,9 +44,10 @@ export function AddToBookDialog({ recipe, open, onOpenChange }: Props) {
   const handleAdd = async (book: BookSummary) => {
     setSavingId(book.id);
     try {
-      await addRecipeToBook(book.id, recipe);
-      toast.success(`"${recipe.title}" adicionada a "${book.name}"`);
+      setDone(0);
+      toast.success(sentMessage(await sendToBook(book.id, recipes, setDone), `"${book.name}"`));
       onOpenChange(false);
+      onSent?.();
     } catch (error) {
       toast.error(error instanceof Error ? error.message : "Erro ao adicionar ao livro");
     } finally {
@@ -51,12 +56,13 @@ export function AddToBookDialog({ recipe, open, onOpenChange }: Props) {
   };
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
+    <Dialog open={open} onOpenChange={(next) => savingId === null && onOpenChange(next)}>
       <DialogContent className="max-w-md">
         <DialogHeader>
           <DialogTitle>Adicionar a um livro</DialogTitle>
           <DialogDescription>
-            Uma cópia de "{recipe.title}" fica no livro. Sua receita original não muda.
+            {single ? `Uma cópia de "${single.title}" fica` : `Cópias de ${recipes.length} receitas ficam`} no livro.
+            Suas originais não mudam.
           </DialogDescription>
         </DialogHeader>
 
@@ -87,6 +93,7 @@ export function AddToBookDialog({ recipe, open, onOpenChange }: Props) {
                     <BookOpen className="h-4 w-4" />
                   )}
                   {book.name}
+                  {savingId === book.id && !single && ` (${done} de ${recipes.length})`}
                 </Button>
               </li>
             ))}
