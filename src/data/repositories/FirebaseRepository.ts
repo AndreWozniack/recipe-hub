@@ -620,6 +620,7 @@ export class FirebaseRepository implements IRecipeRepository {
       authorName?: string | null;
       sourceRecipeId?: string;
       allowSave: boolean;
+      recipes?: Recipe[];
     }) | null
   > {
     try {
@@ -633,6 +634,7 @@ export class FirebaseRepository implements IRecipeRepository {
       const data = snapshot.val();
       return {
         ...data.recipe,
+        ...(data.recipes && { recipes: Object.values(data.recipes) }),
         id: shareId,
         userId: data.authorId,
         authorId: data.authorId,

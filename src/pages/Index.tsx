@@ -16,6 +16,8 @@ import { Header } from "@/components/layout/Header";
 import { CategoryFilter } from "@/components/recipes/CategoryFilter";
 import { RecipeCard } from "@/components/recipes/RecipeCard";
 import { matchesQuery, SORT_LABELS, SortOrder, sortRecipes, withinTime } from "@/lib/recipeSearch";
+import { AddToBookDialog } from "@/components/books/AddToBookDialog";
+import { ShareListDialog } from "@/components/recipes/ShareListDialog";
 import { ImportRecipeDialog } from "@/components/recipes/ImportRecipeDialog";
 import { clearPendingShare, readPendingShare } from "@/lib/shareTarget";
 import { Input } from "@/components/ui/input";
@@ -25,7 +27,7 @@ import { useRecipes } from "@/contexts/RecipeContext";
 import { Category } from "@/types/recipe";
 import { toast } from "sonner";
 import { AIRecipeResponse } from "@/lib/recipeAI";
-import { mirrorRemoteImage } from "@/lib/recipeImages";
+import { saveImported } from "@/lib/saveImported";
 import { useNavigate } from "react-router-dom";
 
 type FolderFilter = "all" | "unfiled" | string;
@@ -44,28 +46,21 @@ const Index = () => {
   } = useRecipes();
 
   const handleQuickSave = async (parsed: AIRecipeResponse) => {
-    if (parsed.ingredients.length === 0 || parsed.steps.length === 0) {
-      throw new Error("A receita veio incompleta. Use \"Revisar antes\" para completar.");
-    }
-    const imageUrl = parsed.imageUrl ? await mirrorRemoteImage(parsed.imageUrl) : undefined;
-    const saved = await addRecipe({
-      title: parsed.title,
-      description: parsed.description,
-      categories: parsed.categories,
-      ingredients: parsed.ingredients,
-      steps: parsed.steps,
-      ...(parsed.stepSections && { stepSections: parsed.stepSections }),
-      instructions: parsed.steps.join("\n"),
-      prepTime: parsed.prepTime,
-      servings: parsed.servings,
-      difficulty: parsed.difficulty,
-      isFavorite: false,
-      imageUrl,
-    });
+    const saved = await saveImported(parsed, addRecipe);
     toast.success(`"${saved.title}" salva!`, {
       action: { label: "Abrir", onClick: () => navigate(`/receita/${saved.id}`) },
     });
   };
+  // Seleção para enviar várias a um livro; null = fora do modo de seleção.
+  const [selected, setSelected] = useState<Set<string> | null>(null);
+  const [sending, setSending] = useState(false);
+  const [sharingList, setSharingList] = useState(false);
+  const toggleSelected = (id: string) =>
+    setSelected((current) => {
+      const next = new Set(current);
+      if (!next.delete(id)) next.add(id);
+      return next;
+    });
   const [searchQuery, setSearchQuery] = useState("");
   const [maxTime, setMaxTime] = useState<number | null>(null);
   const [sortOrder, setSortOrder] = useState<SortOrder>("recent");
@@ -477,7 +472,33 @@ const Index = () => {
                   <option value="30">Até 30 min</option>
                   <option value="60">Até 1 hora</option>
                 </select>
+                {recipes.length > 0 && (
+                  <Button variant="outline" onClick={() => setSelected(selected ? null : new Set())}>
+                    {selected ? "Cancelar seleção" : "Selecionar"}
+                  </Button>
+                )}
               </div>
+
+              {selected && (
+                <div className="sticky top-20 z-20 flex flex-wrap items-center gap-2 rounded-2xl border border-border bg-card p-3 shadow-card">
+                  <span role="status" className="flex-1 text-sm font-medium">
+                    {selected.size} {selected.size === 1 ? "selecionada" : "selecionadas"}
+                  </span>
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    onClick={() => setSelected(new Set([...selected, ...filteredRecipes.map((r) => r.id)]))}
+                  >
+                    Selecionar todas
+                  </Button>
+                  <Button size="sm" disabled={selected.size === 0} onClick={() => setSharingList(true)}>
+                    Compartilhar por link
+                  </Button>
+                  <Button size="sm" variant="outline" disabled={selected.size === 0} onClick={() => setSending(true)}>
+                    Enviar para um livro
+                  </Button>
+                </div>
+              )}
 
               <CategoryFilter
                 selectedCategories={selectedCategories}
@@ -509,15 +530,31 @@ const Index = () => {
           {!loading && !error && filteredRecipes.length > 0 ? (
             <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
               {filteredRecipes.map((recipe, index) => (
-                <RecipeCard
-                  key={recipe.id}
-                  recipe={recipe}
-                  index={index}
-                  folder={
-                    folders.find((folder) => folder.id === recipe.folderId) ||
-                    null
-                  }
-                />
+                <div key={recipe.id} className="relative">
+                  <RecipeCard
+                    recipe={recipe}
+                    index={index}
+                    folder={
+                      folders.find((folder) => folder.id === recipe.folderId) ||
+                      null
+                    }
+                  />
+                  {selected && (
+                    <button
+                      type="button"
+                      aria-label={`Selecionar ${recipe.title}`}
+                      aria-pressed={selected.has(recipe.id)}
+                      onClick={() => toggleSelected(recipe.id)}
+                      className={`absolute inset-0 z-10 flex items-start justify-end rounded-2xl border-4 p-3 ${
+                        selected.has(recipe.id) ? "border-primary bg-primary/10" : "border-transparent"
+                      }`}
+                    >
+                      <span className="flex h-8 w-8 items-center justify-center rounded-full border-2 border-primary bg-background text-primary">
+                        {selected.has(recipe.id) ? "✓" : ""}
+                      </span>
+                    </button>
+                  )}
+                </div>
               ))}
             </div>
           ) : null}
@@ -566,6 +603,17 @@ const Index = () => {
           ) : null}
           </section>
         </div>
+        <ShareListDialog
+          recipes={recipes.filter((r) => selected?.has(r.id))}
+          open={sharingList}
+          onOpenChange={setSharingList}
+        />
+        <AddToBookDialog
+          recipes={recipes.filter((r) => selected?.has(r.id))}
+          open={sending}
+          onOpenChange={setSending}
+          onSent={() => setSelected(null)}
+        />
       </main>
     </div>
   );

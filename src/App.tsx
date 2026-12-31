@@ -23,6 +23,7 @@ import SharedRecipe from "./pages/SharedRecipe";
 import Auth from "./pages/Auth";
 import NotFound from "./pages/NotFound";
 import UserProfile from "./pages/UserProfile";
+import BatchImport from "./pages/BatchImport";
 import EditRecipe from "./pages/EditRecipe";
 import Landing from "./pages/Landing";
 import { MarketingPage } from "@/marketing/MarketingPage";
@@ -161,6 +162,14 @@ const App = () => (
                 element={
                   <ProtectedRoute>
                     <UserProfile />
+                  </ProtectedRoute>
+                }
+              />
+              <Route
+                path="/importar-lote"
+                element={
+                  <ProtectedRoute>
+                    <BatchImport />
                   </ProtectedRoute>
                 }
               />

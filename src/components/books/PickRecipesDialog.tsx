@@ -12,7 +12,7 @@ import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { useRecipes } from "@/contexts/RecipeContext";
-import { addRecipeToBook } from "@/data/books";
+import { sendToBook, sentMessage } from "@/lib/sendToBook";
 import { toast } from "sonner";
 
 interface Props {
@@ -47,10 +47,7 @@ export function PickRecipesDialog({ bookId, onAdded }: Props) {
     setSaving(true);
     try {
       const chosen = recipes.filter((r) => selected.has(r.id));
-      for (const recipe of chosen) {
-        await addRecipeToBook(bookId, recipe);
-      }
-      toast.success(`${chosen.length} receita${chosen.length > 1 ? "s" : ""} adicionada${chosen.length > 1 ? "s" : ""} ao livro`);
+      toast.success(sentMessage(await sendToBook(bookId, chosen)));
       setSelected(new Set());
       setOpen(false);
       onAdded();
@@ -76,6 +73,14 @@ export function PickRecipesDialog({ bookId, onAdded }: Props) {
           <DialogDescription>Copiamos as selecionadas para o livro.</DialogDescription>
         </DialogHeader>
         <Input placeholder="Buscar..." value={query} onChange={(e) => setQuery(e.target.value)} />
+        <Button
+          variant="ghost"
+          size="sm"
+          disabled={saving || filtered.length === 0}
+          onClick={() => setSelected(new Set([...selected, ...filtered.map((r) => r.id)]))}
+        >
+          Selecionar todas ({filtered.length})
+        </Button>
         <ul className="max-h-72 space-y-1 overflow-y-auto">
           {filtered.length === 0 && (
             <li className="py-4 text-center text-sm text-muted-foreground">Nenhuma receita encontrada.</li>

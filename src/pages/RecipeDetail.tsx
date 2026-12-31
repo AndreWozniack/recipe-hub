@@ -337,7 +337,7 @@ export default function RecipeDetail() {
         onOpenChange={(open) => setOpenDialog(open ? "pdf" : null)}
       />
       <AddToBookDialog
-        recipe={recipe}
+        recipes={[recipe]}
         open={openDialog === "book"}
         onOpenChange={(open) => setOpenDialog(open ? "book" : null)}
       />
