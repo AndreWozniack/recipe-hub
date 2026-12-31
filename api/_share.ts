@@ -22,6 +22,7 @@ interface SharedRecipeData {
   prepTime?: number;
   servings?: number;
   imageUrl?: string;
+  recipes?: SharedRecipeData[];
 }
 
 async function read(path: string, fetcher: Fetch): Promise<unknown> {
@@ -34,10 +35,15 @@ function shareIdOf(url: URL): string | null {
   return /^[a-zA-Z0-9]+$/.test(id) ? id : null;
 }
 
+/** Link de uma receita, ou de uma lista (com "recipes"). */
 async function loadRecipe(id: string | null, fetcher: Fetch): Promise<SharedRecipeData | null> {
   if (!id) return null;
-  const data = (await read(`sharedRecipes/${id}`, fetcher)) as { recipe?: SharedRecipeData } | null;
-  return data?.recipe ?? null;
+  const data = (await read(`sharedRecipes/${id}`, fetcher)) as {
+    recipe?: SharedRecipeData;
+    recipes?: Record<string, SharedRecipeData>;
+  } | null;
+  if (!data?.recipe) return null;
+  return data.recipes ? { ...data.recipe, recipes: Object.values(data.recipes) } : data.recipe;
 }
 
 const escape = (text: string) =>
@@ -93,6 +99,7 @@ function content(recipe: SharedRecipeData) {
 }
 
 function markdown(recipe: SharedRecipeData): string {
+  if (recipe.recipes) return [`# ${recipe.title}`, ...recipe.recipes.map(markdown)].join("\n\n---\n\n");
   const c = content(recipe);
   const block = (list: typeof c.ingredients, mark: (i: number) => string) => {
     let n = 0;
@@ -115,6 +122,7 @@ function markdown(recipe: SharedRecipeData): string {
 
 /** Vai dentro de #root: quem não roda JavaScript lê, e o app substitui ao abrir. */
 function article(recipe: SharedRecipeData): string {
+  if (recipe.recipes) return `<h1>${escape(recipe.title ?? "Receitas")}</h1>${recipe.recipes.map(article).join("")}`;
   const c = content(recipe);
   const list = (tag: "ul" | "ol", blocks: typeof c.ingredients) =>
     blocks
@@ -140,18 +148,34 @@ function article(recipe: SharedRecipeData): string {
 }
 
 /** schema.org/Recipe, o formato que importadores e assistentes entendem. */
-function jsonLd(recipe: SharedRecipeData, image: string): string {
+function recipeData(recipe: SharedRecipeData, image?: string) {
   const c = content(recipe);
-  const data = {
-    "@context": "https://schema.org",
+  return {
     "@type": "Recipe",
     name: c.title,
     ...(c.description && { description: c.description }),
-    image,
+    ...(image && { image }),
     ...(recipe.prepTime && { totalTime: `PT${recipe.prepTime}M` }),
     ...(recipe.servings && { recipeYield: String(recipe.servings) }),
     recipeIngredient: c.ingredients.flatMap((g) => g.items),
     recipeInstructions: c.steps.flatMap((g) => g.items.map((text) => ({ "@type": "HowToStep", text }))),
+  };
+}
+
+function jsonLd(recipe: SharedRecipeData, image: string): string {
+  const data = {
+    "@context": "https://schema.org",
+    ...(recipe.recipes
+      ? {
+          "@type": "ItemList",
+          name: recipe.title,
+          itemListElement: recipe.recipes.map((item, index) => ({
+            "@type": "ListItem",
+            position: index + 1,
+            item: recipeData(item),
+          })),
+        }
+      : recipeData(recipe, image)),
   };
   // "<" escapado: o texto da receita não pode fechar a tag script.
   return `<script type="application/ld+json">${JSON.stringify(data).replace(/</g, "\\u003c")}</script>`;

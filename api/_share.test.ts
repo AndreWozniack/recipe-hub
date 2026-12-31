@@ -97,6 +97,26 @@ describe("conteúdo para quem não roda JavaScript", () => {
   });
 });
 
+describe("lista de receitas", () => {
+  const list = {
+    "/sharedRecipes/abc.json": {
+      recipe: { title: "Ceia", description: "Peru, Farofa" },
+      recipes: [{ title: "Peru", steps: ["Asse."] }, { title: "Farofa", steps: ["Refogue."] }],
+    },
+  };
+
+  it("põe todas as receitas na página e no Markdown", async () => {
+    const html = await page(list);
+    expect(html).toContain('<meta property="og:title" content="Ceia" />');
+    expect(html).toContain("<li>Refogue.</li>");
+    expect(html).toContain('"@type":"ItemList"');
+    const md = await sharePage(new Request(`${ORIGIN}/compartilhar/abc?format=md`), fakeFetch(list));
+    const text = await md.text();
+    expect(text).toContain("# Peru");
+    expect(text).toContain("1. Refogue.");
+  });
+});
+
 describe("shareImage", () => {
   const request = new Request(`${ORIGIN}/api/share-image?id=abc`);
 

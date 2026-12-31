@@ -17,6 +17,7 @@ import { CategoryFilter } from "@/components/recipes/CategoryFilter";
 import { RecipeCard } from "@/components/recipes/RecipeCard";
 import { matchesQuery, SORT_LABELS, SortOrder, sortRecipes, withinTime } from "@/lib/recipeSearch";
 import { AddToBookDialog } from "@/components/books/AddToBookDialog";
+import { ShareListDialog } from "@/components/recipes/ShareListDialog";
 import { ImportRecipeDialog } from "@/components/recipes/ImportRecipeDialog";
 import { clearPendingShare, readPendingShare } from "@/lib/shareTarget";
 import { Input } from "@/components/ui/input";
@@ -53,6 +54,7 @@ const Index = () => {
   // Seleção para enviar várias a um livro; null = fora do modo de seleção.
   const [selected, setSelected] = useState<Set<string> | null>(null);
   const [sending, setSending] = useState(false);
+  const [sharingList, setSharingList] = useState(false);
   const toggleSelected = (id: string) =>
     setSelected((current) => {
       const next = new Set(current);
@@ -489,7 +491,10 @@ const Index = () => {
                   >
                     Selecionar todas
                   </Button>
-                  <Button size="sm" disabled={selected.size === 0} onClick={() => setSending(true)}>
+                  <Button size="sm" disabled={selected.size === 0} onClick={() => setSharingList(true)}>
+                    Compartilhar por link
+                  </Button>
+                  <Button size="sm" variant="outline" disabled={selected.size === 0} onClick={() => setSending(true)}>
                     Enviar para um livro
                   </Button>
                 </div>
@@ -598,6 +603,11 @@ const Index = () => {
           ) : null}
           </section>
         </div>
+        <ShareListDialog
+          recipes={recipes.filter((r) => selected?.has(r.id))}
+          open={sharingList}
+          onOpenChange={setSharingList}
+        />
         <AddToBookDialog
           recipes={recipes.filter((r) => selected?.has(r.id))}
           open={sending}
