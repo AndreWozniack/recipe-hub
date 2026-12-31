@@ -4,7 +4,7 @@ import { sharePage, shareImage } from "./_share.js";
 
 const ORIGIN = "https://receitas.wozniack.com.br";
 const DB = "https://recipes-hub-2b2c3-default-rtdb.firebaseio.com";
-const APP = '<html><head><title>Hub Receitas</title><meta name="robots" content="noindex" /></head></html>';
+const APP = '<html><head><title>Hub Receitas</title><meta name="robots" content="noindex" /></head><body><div id="root"></div></body></html>';
 
 const fakeFetch = (data: Record<string, unknown>) =>
   vi.fn(async (input: string | URL) => {
@@ -55,6 +55,45 @@ describe("sharePage", () => {
     });
     const response = await sharePage(new Request(`${ORIGIN}/api/share?id=abc`), broken);
     expect(await response.text()).toBe(APP);
+  });
+});
+
+describe("conteúdo para quem não roda JavaScript", () => {
+  const recipe = share({
+    title: "Farofa </script>",
+    servings: 6,
+    ingredients: [
+      { name: "manteiga", quantity: "4", unit: "colher de sopa" },
+      { name: "camarão", quantity: "1/2", unit: "kg", section: "Recheio" },
+    ],
+    steps: ["Tempere.", "Refogue."],
+  });
+
+  it("põe a receita no corpo e em JSON-LD", async () => {
+    const html = await page(recipe);
+    expect(html).toContain("<li>4 colher de sopa manteiga</li>");
+    expect(html).toContain("<h3>Recheio</h3>");
+    expect(html).toContain("<li>Refogue.</li>");
+    const json = html.match(/<script type="application\/ld\+json">(.*?)<\/script>/)![1];
+    expect(JSON.parse(json)).toMatchObject({
+      name: "Farofa </script>",
+      recipeIngredient: ["4 colher de sopa manteiga", "1/2 kg camarão"],
+      recipeYield: "6",
+    });
+  });
+
+  it("entrega em Markdown com format=md", async () => {
+    const response = await sharePage(new Request(`${ORIGIN}/compartilhar/abc?format=md`), fakeFetch(recipe));
+    expect(response.headers.get("content-type")).toContain("text/markdown");
+    const text = await response.text();
+    expect(text).toContain("- 4 colher de sopa manteiga");
+    expect(text).toContain("### Recheio");
+    expect(text).toContain("2. Refogue.");
+  });
+
+  it("responde 404 em Markdown quando o link não existe", async () => {
+    const response = await sharePage(new Request(`${ORIGIN}/compartilhar/abc?format=md`), fakeFetch({}));
+    expect(response.status).toBe(404);
   });
 });
 
