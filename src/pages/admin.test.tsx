@@ -2,7 +2,12 @@ import { fireEvent, render, screen } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const api = vi.hoisted(() => ({ fetchOverview: vi.fn(), fetchAccount: vi.fn() }));
+const api = vi.hoisted(() => ({
+  fetchOverview: vi.fn(),
+  fetchAccount: vi.fn(),
+  fetchCatalogQueue: vi.fn(),
+  reviewCatalogItem: vi.fn(),
+}));
 
 vi.mock("@/lib/adminApi", async (original) => ({
   ...(await original<typeof import("@/lib/adminApi")>()),
@@ -32,6 +37,11 @@ describe("painel", () => {
     api.fetchAccount.mockReset().mockResolvedValue({
       account: overview.accounts[0], usageByKind: { parseRecipe: 64 }, recipes: 41, publicLinks: 2,
       stripeCustomerId: "cus_1",
+    });
+    api.reviewCatalogItem.mockReset().mockResolvedValue(undefined);
+    api.fetchCatalogQueue.mockReset().mockResolvedValue({
+      pending: [{ id: "p1", name: "alho roxo", aliases: [] }],
+      approved: [{ id: "a1", name: "alho", aliases: [] }],
     });
   });
 
@@ -66,6 +76,21 @@ describe("painel", () => {
     api.fetchOverview.mockRejectedValue(new AdminError(404, "Not found"));
     open();
     expect(await screen.findByText("não encontrada")).toBeTruthy();
+  });
+
+  it("aprova um item pendente e o tira da fila", async () => {
+    open();
+    fireEvent.click(await screen.findByRole("button", { name: "Aprovar alho roxo" }));
+    expect(await screen.findByText(/nada para aprovar/i)).toBeTruthy();
+    expect(api.reviewCatalogItem).toHaveBeenCalledWith({ action: "approve", id: "p1", name: "alho roxo" });
+  });
+
+  it("junta um pendente a um item existente", async () => {
+    open();
+    fireEvent.change(await screen.findByLabelText("Juntar alho roxo com"), { target: { value: "Alho" } });
+    fireEvent.click(screen.getByRole("button", { name: "Juntar alho roxo" }));
+    expect(await screen.findByText(/nada para aprovar/i)).toBeTruthy();
+    expect(api.reviewCatalogItem).toHaveBeenCalledWith({ action: "merge", id: "p1", into: "a1" });
   });
 
   it("em falha, permite tentar de novo", async () => {
