@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import { ExternalLink, Loader2, RefreshCw } from "lucide-react";
 import { Header } from "@/components/layout/Header";
 import NotFound from "@/pages/NotFound";
+import { CatalogQueueSection } from "@/components/admin/CatalogQueueSection";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
@@ -189,6 +190,8 @@ export default function Admin() {
                 ))}
               </ul>
             )}
+
+            <CatalogQueueSection />
           </>
         )}
       </main>
